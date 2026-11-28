@@ -462,4 +462,284 @@ console.log('ORCHESTRATION INTEGRATION: PASS');
 console.log('LIVE PROVIDER CALLS: 0');
 console.log('PRODUCTION CHANGES: 0');
 
+
+const {
+  onRequestGet,onRequestPost
+} = await import(
+  '../functions/api/orchestration.js'
+);
+
+const {digest} = await import(
+  '../functions/lib/http.mjs'
+);
+
+const operatorToken = 'a'.repeat(64);
+const otherToken = 'b'.repeat(64);
+const customerToken = 'c'.repeat(64);
+const expiredToken = 'd'.repeat(64);
+
+for (const [token,owner,role,expiry] of [
+  [operatorToken,tenant,'operator',now+3600],
+  [otherToken,other,'operator',now+3600],
+  [customerToken,tenant,'customer',now+3600],
+  [expiredToken,tenant,'operator',now-1]
+]) {
+  sql.prepare(`
+    INSERT INTO credentials (
+      token_sha256,tenant_id,
+      role,expires_at
+    ) VALUES (?,?,?,?)
+  `).run(
+    await digest(token),owner,role,expiry
+  );
+}
+
+const apiUrl =
+  'https://prime8pixels.pages.dev/api/orchestration';
+
+const get = (token,id=null) =>
+  onRequestGet({
+    env,
+    request:new Request(
+      apiUrl+(id?'?id='+id:''),
+      {
+        headers:{
+          Authorization:'Bearer '+token
+        }
+      }
+    )
+  });
+
+const post = (token,data) =>
+  onRequestPost({
+    env,
+    request:new Request(apiUrl,{
+      method:'POST',
+      headers:{
+        Authorization:'Bearer '+token,
+        Origin:'https://prime8pixels.pages.dev',
+        'Content-Type':'application/json'
+      },
+      body:JSON.stringify(data)
+    })
+  });
+
+assert.equal(
+  (await get(operatorToken)).status,200
+);
+
+assert.equal(
+  (await get(customerToken)).status,401
+);
+
+assert.equal(
+  (await get(expiredToken)).status,401
+);
+
+assert.equal(
+  (await get(otherToken,run.id)).status,404
+);
+
+assert.equal(
+  (await get(operatorToken,run.id)).status,200
+);
+
+console.log('AUTHENTICATED OPERATOR GET: PASS');
+console.log('CUSTOMER ROLE REJECTION: PASS');
+console.log('EXPIRED CREDENTIAL REJECTION: PASS');
+console.log('AUTHENTICATED TENANT ISOLATION: PASS');
+
+const duplicateResponse = await post(
+  operatorToken,{
+    action:'create',
+    candidate,
+    workflow,
+    language:'en',
+    key:'integration-key',
+    confirmed:true
+  }
+);
+
+assert.equal(duplicateResponse.status,200);
+
+assert.equal(
+  (await duplicateResponse.json()).id,
+  run.id
+);
+
+console.log('AUTHENTICATED IDEMPOTENCY: PASS');
+
+const deniedPause = await post(otherToken,{
+  action:'pause',
+  run:run.id,
+  confirmed:true
+});
+
+assert.equal(deniedPause.status,404);
+
+const unconfirmed = await post(
+  operatorToken,{
+    action:'pause',
+    run:run.id
+  }
+);
+
+assert.equal(unconfirmed.status,400);
+
+const pauseResponse = await post(
+  operatorToken,{
+    action:'pause',
+    run:run.id,
+    confirmed:true
+  }
+);
+
+assert.equal(pauseResponse.status,200);
+
+assert.equal(
+  (await pauseResponse.json()).state,
+  'paused'
+);
+
+assert.equal(
+  await claimTask(db,tenant,run.id,now+3),
+  null
+);
+
+const resumeResponse = await post(
+  operatorToken,{
+    action:'resume',
+    run:run.id,
+    confirmed:true
+  }
+);
+
+assert.equal(resumeResponse.status,200);
+
+assert.equal(
+  (await resumeResponse.json()).state,
+  'running'
+);
+
+console.log('AUTHENTICATED PAUSE: PASS');
+console.log('PAUSED TASK CLAIM BLOCK: PASS');
+console.log('AUTHENTICATED RESUME: PASS');
+
+const submission = await post(
+  operatorToken,{
+    action:'submit-evidence',
+    run:run.id,
+    specialist:'copywriting',
+    notes:'Draft content from public facts',
+    publicConsent:true
+  }
+);
+
+assert.equal(submission.status,201);
+
+const submitted = await submission.json();
+
+assert.equal(submitted.state,'review');
+
+const unauthorizedApproval = await post(
+  otherToken,{
+    action:'approve-evidence',
+    run:run.id,
+    evidence:submitted.id,
+    confirmed:true
+  }
+);
+
+assert.equal(
+  unauthorizedApproval.status,404
+);
+
+const customerApproval = await post(
+  customerToken,{
+    action:'approve-evidence',
+    run:run.id,
+    evidence:submitted.id,
+    confirmed:true
+  }
+);
+
+assert.equal(customerApproval.status,401);
+
+const approved = await post(
+  operatorToken,{
+    action:'approve-evidence',
+    run:run.id,
+    evidence:submitted.id,
+    confirmed:true
+  }
+);
+
+assert.equal(approved.status,200);
+
+assert.equal(
+  (await approved.json()).state,
+  'approved'
+);
+
+const revokedResponse = await post(
+  operatorToken,{
+    action:'revoke-evidence',
+    run:run.id,
+    evidence:submitted.id,
+    confirmed:true
+  }
+);
+
+assert.equal(revokedResponse.status,200);
+
+assert.equal(
+  (await revokedResponse.json()).state,
+  'revoked'
+);
+
+const reapproval = await post(
+  operatorToken,{
+    action:'approve-evidence',
+    run:run.id,
+    evidence:submitted.id,
+    confirmed:true
+  }
+);
+
+assert.equal(reapproval.status,409);
+
+console.log('AUTHENTICATED EVIDENCE SUBMISSION: PASS');
+console.log('CROSS-TENANT APPROVAL BLOCK: PASS');
+console.log('CUSTOMER APPROVAL BLOCK: PASS');
+console.log('AUTHENTICATED EVIDENCE APPROVAL: PASS');
+console.log('AUTHENTICATED REVOCATION: PASS');
+console.log('REVOKED APPROVAL REUSE BLOCK: PASS');
+
+sql.prepare(`
+  DELETE FROM credentials
+  WHERE token_sha256=?
+`).run(await digest(operatorToken));
+
+assert.equal(
+  (await get(operatorToken)).status,401
+);
+
+console.log('CREDENTIAL REVOCATION: PASS');
+
+assert.equal(
+  sql.prepare('PRAGMA integrity_check')
+    .get().integrity_check,
+  'ok'
+);
+
+assert.equal(
+  sql.prepare('PRAGMA foreign_key_check')
+    .all().length,0
+);
+
+console.log('FINAL DATABASE INTEGRITY: PASS');
+console.log('AUTHENTICATED API INTEGRATION: PASS');
+console.log('LIVE PROVIDER CALLS: 0');
+console.log('PRODUCTION CHANGES: 0');
+
 sql.close();
