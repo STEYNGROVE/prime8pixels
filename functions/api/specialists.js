@@ -73,8 +73,59 @@ export async function onRequestPost({request,env}) {
     const accept=data.action==='accept';
     const state=accept?'accepted':'cancelled';
     const rows=await db.batch([
-      db.prepare('UPDATE specialist_jobs SET state=?,updated_at=? WHERE id=? AND tenant_id=? AND state=? RETURNING id')
-        .bind(state,now,data.id,tenant,accept?'review':'queued'),
+      db.prepare(`
+        UPDATE specialist_jobs
+        SET state=?,updated_at=?
+        WHERE id=? AND tenant_id=? AND state=?
+        AND (
+          ?=0
+          OR NOT EXISTS (
+            SELECT 1
+            FROM orchestration_tasks t
+            WHERE t.specialist_job_id=specialist_jobs.id
+          )
+          OR (
+            ?=1
+            AND specialist_jobs.result IS NOT NULL
+            AND EXISTS (
+              SELECT 1
+              FROM orchestration_tasks t
+              JOIN orchestration_runs r
+                ON r.id=t.run_id
+                AND r.tenant_id=t.tenant_id
+              JOIN orchestration_evidence e
+                ON e.run_id=r.id
+                AND e.tenant_id=r.tenant_id
+                AND e.specialist=t.specialist
+              WHERE t.specialist_job_id=specialist_jobs.id
+                AND t.tenant_id=specialist_jobs.tenant_id
+                AND t.specialist=specialist_jobs.specialist
+                AND r.workflow_id=specialist_jobs.workflow_id
+                AND t.state IN ('queued','running','review')
+                AND r.state IN ('pending','running','review')
+                AND e.state='approved'
+                AND e.approved_by IS NOT NULL
+                AND e.approved_at<=?
+                AND e.approved_at>=?
+                AND e.expires_at>?
+                AND e.notes=specialist_jobs.notes
+                AND e.source IS specialist_jobs.source
+                AND (
+                  t.mode!='groq'
+                  OR e.public_consent=1
+                )
+            )
+          )
+        )
+        RETURNING id
+      `).bind(
+        state,now,data.id,tenant,
+        accept?'review':'queued',
+        accept?1:0,
+        env.ORCHESTRATION_ENABLED==='true' &&
+        env.ORCHESTRATION_PAUSED!=='true'?1:0,
+        now,now-7*86400,now
+      ),
       db.prepare("INSERT INTO specialist_events SELECT ?,?,?,'operator',? WHERE changes()=1")
         .bind(crypto.randomUUID(),data.id,state,now),
     ]);
