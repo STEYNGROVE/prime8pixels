@@ -550,3 +550,340 @@ get('commercial-workflow').addEventListener('click',()=>{
   loadDelivery(token,sequence,row.workflow_id);
   get('delivery').scrollIntoView();
 });
+
+// Infinity X private intelligence dashboard.
+(() => {
+
+ const form=document.getElementById(
+  'infinity-access'
+ );
+
+ if(!form)return;
+
+ const input=document.getElementById(
+  'infinity-token'
+ );
+
+ const status=document.getElementById(
+  'infinity-status'
+ );
+
+ const content=document.getElementById(
+  'infinity-content'
+ );
+
+ const lock=document.getElementById(
+  'infinity-lock'
+ );
+
+ let controller=null;
+ let generation=0;
+
+ const af=()=>(
+  document.documentElement.lang==='af'
+ );
+
+ const language=(en,afrikaans)=>
+  af()?afrikaans:en;
+
+ const element=(tag,value)=>{
+
+  const node=document.createElement(tag);
+
+  node.textContent=String(value);
+
+  return node;
+
+ };
+
+ const clear=()=>{
+
+  generation++;
+
+  controller?.abort();
+  controller=null;
+
+  input.value='';
+  content.replaceChildren();
+  content.hidden=true;
+
+ };
+
+ lock.addEventListener('click',()=>{
+
+  clear();
+
+  status.textContent=language(
+   'Dashboard locked.',
+   'Kontrolesentrum gesluit.'
+  );
+
+ });
+
+ window.addEventListener('pagehide',clear);
+
+ const sections=[
+
+  ['opportunities',
+   'Opportunity Radar',
+   'Geleentheidsradar'],
+
+  ['research',
+   'Research Intelligence',
+   'Navorsingsintelligensie'],
+
+  ['workforce',
+   'AI Workforce',
+   'KI-werkmag'],
+
+  ['runs',
+   'Orchestration Runs',
+   'Orkestrasielopies'],
+
+  ['tasks',
+   'Specialist Tasks',
+   'Spesialistake'],
+
+  ['commercial',
+   'Commercial Pipeline',
+   'Kommersiële pyplyn'],
+
+  ['drafts',
+   'Proposal Drafts',
+   'Konsepvoorstelle'],
+
+  ['approvals',
+   'Approval Centre',
+   'Goedkeuringsentrum'],
+
+  ['recovery',
+   'Recovery Centre',
+   'Herstelsentrum']
+
+ ];
+
+ function render(report){
+
+  content.replaceChildren();
+
+  const summary=document.createElement(
+   'section'
+  );
+
+  summary.append(
+   element('h3',language(
+    'Operational overview',
+    'Operasionele oorsig'
+   ))
+  );
+
+  summary.append(
+   element('p',
+    language('Updated: ','Opgedateer: ')+
+    report.observedAt
+   )
+  );
+
+  content.append(summary);
+
+  for(const [key,en,afrikaans] of sections){
+
+   const section=document.createElement(
+    'section'
+   );
+
+   const rows=Array.isArray(report[key])
+    ?report[key]:[];
+
+   const total=rows.reduce(
+    (sum,row)=>sum+
+     (Number(row.count)||0),0
+   );
+
+   section.append(
+    element('h3',
+     language(en,afrikaans)+' — '+total
+    )
+   );
+
+   if(!rows.length){
+
+    section.append(
+     element('p',language(
+      'No records available.',
+      'Geen rekords beskikbaar nie.'
+     ))
+    );
+
+   }else{
+
+    const list=document.createElement('ul');
+
+    for(const row of rows){
+
+     const label=Object.entries(row)
+      .filter(([key])=>key!=='count')
+      .map(([key,value])=>
+       key.replaceAll('_',' ')+
+       ': '+String(value??'—')
+      ).join(' · ');
+
+     list.append(
+      element('li',
+       label+' — '+Number(row.count||0)
+      )
+     );
+
+    }
+
+    section.append(list);
+
+   }
+
+   content.append(section);
+
+  }
+
+  const controls=document.createElement(
+   'section'
+  );
+
+  controls.append(
+   element('h3',language(
+    'System controls — read only',
+    'Stelselbeheer — leesalleen'
+   ))
+  );
+
+  for(const [key,value] of Object.entries(
+   report.controls??{}
+  )){
+
+   controls.append(
+    element('p',
+     key+': '+(
+      value===true
+       ?language('YES','JA')
+       :language('NO','NEE')
+     )
+    )
+   );
+
+  }
+
+  content.append(controls);
+
+  content.append(
+   element('p',language(
+    'Outbound messaging, financial transactions and automatic publishing are disabled in this interface.',
+    'Uitgaande boodskappe, finansiële transaksies en outomatiese publikasie is in hierdie koppelvlak gedeaktiveer.'
+   ))
+  );
+
+  content.hidden=false;
+
+ }
+
+ form.addEventListener(
+  'submit',
+  async event=>{
+
+   event.preventDefault();
+
+   const token=input.value.trim();
+
+   clear();
+
+   if(!/^[a-f0-9]{64}$/.test(token)){
+
+    status.textContent=language(
+     'Invalid operator code.',
+     'Ongeldige operateurskode.'
+    );
+
+    return;
+
+   }
+
+   const current=++generation;
+
+   controller=new AbortController();
+
+   status.textContent=language(
+    'Loading intelligence...',
+    'Laai intelligensie...'
+   );
+
+   try{
+
+    const response=await fetch(
+     '/api/infinity',
+     {
+      method:'GET',
+      cache:'no-store',
+      credentials:'same-origin',
+      redirect:'error',
+      signal:controller.signal,
+      headers:{
+       Authorization:'Bearer '+token,
+       Accept:'application/json'
+      }
+     }
+    );
+
+    if(!response.ok){
+
+     throw new Error(
+      'Request rejected'
+     );
+
+    }
+
+    const report=await response.json();
+
+    if(current!==generation)return;
+
+    if(
+     report.version!=='infinity-x-v2' ||
+     report.boundaries?.readOnly!==true
+    ){
+
+     throw new Error(
+      'Invalid response'
+     );
+
+    }
+
+    render(report);
+
+    status.textContent=language(
+     'Intelligence loaded.',
+     'Intelligensie gelaai.'
+    );
+
+   }catch{
+
+    if(current!==generation)return;
+
+    content.replaceChildren();
+    content.hidden=true;
+
+    status.textContent=language(
+     'Access denied or service unavailable.',
+     'Toegang geweier of diens onbeskikbaar.'
+    );
+
+   }finally{
+
+    if(current===generation){
+
+     controller=null;
+
+    }
+
+   }
+
+  }
+ );
+
+})();
