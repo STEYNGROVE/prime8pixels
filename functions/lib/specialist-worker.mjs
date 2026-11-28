@@ -2,7 +2,17 @@ import { onRequestPost as infer } from '../api/prime.js';
 import { auditOwn, publicUrl } from '../api/audit.js';
 import { specialists, robotOwnUrl, certificationActive } from './specialist-catalog.mjs';
 
+import {
+  authorizeSpecialistExecution
+} from './orchestration-worker-guard.mjs';
+
 async function product(job, env, origin) {
+  if (!await authorizeSpecialistExecution(
+    env,job
+  )) {
+    throw Error('orchestration-approval-denied');
+  }
+
   const [module, mode, instruction] = specialists[job.specialist];
   const db = env.STUDIO_DB;
   if (mode === 'audit') {
@@ -48,7 +58,8 @@ async function product(job, env, origin) {
   const body=await result.json();
   return {type:'groq-draft',draft:body.draft,usage:body.usage};
 }
-const failures = new Set(['source-denied','workflow-not-qualified','workflow-not-verified','category-denied','snapshot-unavailable','provider-quota','provider-unavailable']);
+const failures = new Set(['source-denied','workflow-not-qualified','workflow-not-verified','category-denied','snapshot-unavailable','provider-quota','provider-unavailable',
+  'orchestration-approval-denied']);
 
 export async function runSpecialist(env,origin,tenant=null) {
   const db=env.STUDIO_DB;

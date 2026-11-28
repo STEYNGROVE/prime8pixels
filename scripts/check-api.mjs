@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync,readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as prime from '../functions/api/prime.js';
 import * as portal from '../functions/api/projects.js';
@@ -24,14 +24,18 @@ import { digest, takeQuota } from '../functions/lib/http.mjs';
 
 const sql = new DatabaseSync(':memory:');
 sql.exec('PRAGMA foreign_keys=on');
-sql.exec(readFileSync(new URL('../migrations/001-studio.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/002-acquisition.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/003-conversions.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/004-resilience.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/005-workspace.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/006-delivery.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/007-specialists.sql', import.meta.url), 'utf8'));
-sql.exec(readFileSync(new URL('../migrations/008-commercial.sql', import.meta.url), 'utf8'));
+const migrationDirectory =
+  new URL('../migrations/',import.meta.url);
+
+for (const migration of readdirSync(
+  migrationDirectory
+).filter(name=>name.endsWith('.sql')).sort()) {
+  sql.exec(readFileSync(
+    new URL(migration,migrationDirectory),
+    'utf8'
+  ));
+}
+
 const db = {
   prepare(query) {
     return { bind(...args) {
