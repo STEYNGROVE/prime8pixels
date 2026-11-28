@@ -1,3 +1,5 @@
+const businessEmail = "prim8pixels777@gmail.com";
+
 const packages = [
   { setup: 2500, monthly: 250 },
   { setup: 4500, monthly: 450 },
@@ -61,6 +63,7 @@ form.addEventListener('submit', event => {
     localeText('Email: ', 'E-pos: ') + fields.get('email'),
     localeText('Business: ', 'Onderneming: ') + fields.get('business'),
     ...quote,
+    businessEmail,
     '',
     localeText('Project details', 'Projekbesonderhede'),
     fields.get('details'),
@@ -116,6 +119,7 @@ proposal.addEventListener('click', () => {
     scope || localeText('Confirm project requirements with prime8pixels.', 'Bevestig projekvereistes met prime8pixels.'),
     '',
     localeText('Indicative estimate. Final scope and fees require written confirmation.', 'Riglynskatting. Finale omvang en fooie vereis skriftelike bevestiging.'),
+    businessEmail,
     'https://wa.me/27822835465',
   ].join('\n');
   downloadQuote('prime8pixels-proposal.txt', content);
@@ -156,3 +160,11 @@ function recordConversion(event) {
 for (const link of document.querySelectorAll('a[href^="https://wa.me/"]')) {
   link.addEventListener('click', () => recordConversion(link === whatsappQuote ? 'quote' : 'enquiry'));
 }
+
+const downloadEstimate = document.querySelector('#quote-download');
+downloadEstimate.hidden = false;
+downloadEstimate.addEventListener('click', () => downloadQuote('prime8pixels-quotation.txt', [
+  localeText('prime8pixels indicative quotation', 'prime8pixels se aanduidende kwotasie'),
+  ...updateQuote(), '', businessEmail, 'https://wa.me/27822835465',
+  localeText('Final scope and fees are confirmed in writing.', 'Finale omvang en fooie word skriftelik bevestig.'),
+].join('\n')));

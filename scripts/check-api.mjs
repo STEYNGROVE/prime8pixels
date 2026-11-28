@@ -10,6 +10,8 @@ import * as marketing from '../functions/api/marketing.js';
 import * as maintenance from '../functions/api/maintenance.js';
 import { discover, nextDelay } from '../functions/lib/discovery.mjs';
 import { reviewCsv, fromAudit, qualify } from '../site/opportunity-model.mjs';
+import * as workspace from '../functions/api/workspace.js';
+import { renderWebsite } from '../site/factory-model.mjs';
 import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
 
@@ -19,6 +21,7 @@ sql.exec(readFileSync(new URL('../migrations/001-studio.sql', import.meta.url), 
 sql.exec(readFileSync(new URL('../migrations/002-acquisition.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/003-conversions.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/004-resilience.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/005-workspace.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -217,3 +220,36 @@ const cleanup = token => maintenance.onRequestPost({ env: privacyEnv, request: m
 assert.equal((await cleanup(customer)).status, 401);
 assert.equal((await cleanup(privacyEnv.MAINTENANCE_KEY)).status, 200);
 console.log('Provider failover, cache and breaker, CSV qualification, consent withdrawal, suppression, approval and maintenance passed');
+
+
+const htmlExport = renderWebsite({ business: '<img onerror=alert(1)>', accent: '#001122', phone: '+27 82 283 5465',
+  items: 'Example\n<script>alert(1)</script>', email: 'prim8pixels777@gmail.com' });
+assert.ok(htmlExport.includes('&lt;script&gt;'));
+assert.ok(!htmlExport.includes('<script>'));
+assert.ok(htmlExport.includes('https://wa.me/27822835465'));
+assert.ok(htmlExport.includes('mailto:prim8pixels777@gmail.com'));
+assert.ok(!renderWebsite({ logo: 'data:image/svg+xml;base64,Zg==' }).includes('<img'));
+const workEnv = { ...env, WORKSPACE_ENABLED: 'true' };
+const work = (data, token) => workspace.onRequestPost({ env: workEnv, request: makeRequest('workspace', { data, token }) });
+const viewWork = token => workspace.onRequestGet({ env: workEnv, request: makeRequest('workspace', { token }) });
+const business = { kind: 'invoice', state: 'open', title: 'Fixture invoice', amount: 250000, visible: false };
+assert.equal((await viewWork()).status, 401);
+assert.equal((await work(business, customer)).status, 403);
+const secondOperator = '4'.repeat(64);
+const secondCustomer = '5'.repeat(64);
+insert.run(await digest(secondOperator), 'a', 'operator', now + 60);
+insert.run(await digest(secondCustomer), 'b', 'customer', now + 60);
+const savedInvoice = await work(business, operator);
+assert.equal(savedInvoice.status, 201);
+const stored = await savedInvoice.json();
+assert.equal((await work({ ...business, ...stored }, secondOperator)).status, 409);
+const support = { kind: 'support', state: 'open', title: 'Fixture support', amount: 0, visible: true };
+assert.equal((await work(support, operator)).status, 201);
+assert.deepEqual((await (await viewWork(customer)).json()).records, []);
+assert.deepEqual((await (await viewWork(secondCustomer)).json()).records.map(row => row.title), ['Fixture support']);
+assert.equal((await work({ ...business, ...stored, state: 'active' }, operator)).status, 200);
+assert.equal((await work({ ...business, ...stored }, operator)).status, 409);
+const operatorView = await (await viewWork(operator)).json();
+assert.equal(operatorView.totals.invoice, 250000);
+assert.equal(operatorView.events.length, 3);
+console.log('Website export escaping, workspace authentication, tenant and role isolation, optimistic updates and audit passed');

@@ -130,6 +130,7 @@ window.addEventListener('studio:review', ({ detail }) => {
   const report = [
     lang('prime8pixels business improvement report', 'prime8pixels se besigheidsverbeteringsverslag'),
     detail.name,
+    "prim8pixels777@gmail.com",
     lang('Source: ', 'Bron: ') + detail.source,
     lang('Verification date: ', 'Verifikasiedatum: ') + verification.value,
     lang('Confidence: ', 'Betroubaarheid: ') + assurance,

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Website Factory | prime8pixels</title>
+<meta name="description" content="Design, preview and download a responsive business website concept.">
+<link rel="canonical" href="https://prime8pixels.pages.dev/factory">
+<meta property="og:title" content="Website Factory | prime8pixels">
+<meta property="og:image" content="https://prime8pixels.pages.dev/prime8pixels-share.jpg">
+<link rel="icon" href="/favicon.ico"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/launch.css">
+<script defer src="/pwa.js"></script><script type="module" src="/factory.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
+<header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="/regions" data-local="/regions" data-af="Diensgebiede">Service areas</a><a href="mailto:prim8pixels777@gmail.com" data-af="E-pos">Email</a></nav><a class="btn small" href="/af/factory" lang="af" data-switch>Afrikaans</a></header>
+<main class="launch" id="main" tabindex="-1">
+<section class="launch-intro">
+<p class="eyebrow">INFINITY X</p>
+<h1 data-af="Bou ’n webwerfkonsep">Build a website concept</h1>
+<p data-af="Voorbeeldinhoud bly plaaslik. Toets die uitleg en laai die bron af wanneer jy gereed is. Keur die inhoud goed voordat jy dit publiseer.">Draft content stays local. Test the layout and download the source when ready. Review the content before publishing.</p>
+</section>
+<section class="launch-panel factory-grid">
+<form id="factory-form">
+<label><span data-af="Ondernemingsnaam">Business name</span><input name="business" maxlength="70" required></label>
+<label><span data-af="Bedryf">Industry</span><select name="industry"><option value="services" data-af="Dienste">Services</option><option value="retail" data-af="Kleinhandel">Retail</option><option value="hospitality" data-af="Gasvryheid">Hospitality</option><option value="wellness" data-af="Skoonheid en welstand">Beauty and wellness</option></select></label>
+<label><span data-af="Uitleg">Layout</span><select name="layout"><option value="split" data-af="Verdeel">Split</option><option value="center" data-af="Gesentreer">Centred</option><option value="compact" data-af="Kompak">Compact</option></select></label>
+<label><span data-af="Aksentkleur">Accent colour</span><input name="accent" type="color" value="#f3ff21"></label>
+<label><span data-af="Logo (PNG, JPEG of WebP, tot 2 MB)">Logo (PNG, JPEG or WebP, up to 2 MB)</span><input id="factory-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label><span data-af="Galerybeelde (tot drie plaaslike beelde)">Gallery images (up to three local images)</span><input id="factory-gallery" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<label><span data-af="Opskrif">Headline</span><input name="headline" maxlength="100"></label>
+<label><span data-af="Beskrywing en SEO-opsomming">Description and SEO summary</span><textarea name="summary" maxlength="320" rows="3"></textarea></label>
+<label><span data-af="Dienste of produkte (een per reël)">Services or products (one per line)</span><textarea name="items" maxlength="1000" rows="3"></textarea></label>
+<label><span data-af="Openbare besigheidse-pos">Public business email</span><input name="email" type="email" maxlength="120"></label>
+<label><span data-af="WhatsApp-nommer in internasionale formaat">WhatsApp number in international format</span><input name="phone" type="tel" maxlength="18"></label>
+<label><span data-af="Navraagtipe">Enquiry type</span><select name="enquiry"><option value="contact" data-af="Algemene navraag">General enquiry</option><option value="booking" data-af="Besprekingsnavraag">Booking enquiry</option></select></label>
+<div class="launch-actions"><button type="submit" class="btn small" data-af="Werk voorskou by">Update preview</button><button type="button" id="factory-template" data-af="Vul sjabloonvoorstel in">Fill template draft</button></div>
+</form>
+<div>
+<div class="launch-actions" aria-label="Preview controls">
+<button type="button" id="preview-mobile" aria-pressed="false" data-af="Selfoon">Mobile</button>
+<button type="button" id="preview-desktop" aria-pressed="true" data-af="Rekenaar">Desktop</button>
+<button type="button" id="preview-before" aria-pressed="false" data-af="Voorbeeld sonder uitleg">Plain comparison</button>
+</div>
+<iframe id="factory-preview" sandbox="allow-same-origin" title="Website concept preview" data-af-title="Webwerfkonsepvoorskou"></iframe>
+<p id="factory-status" role="status"></p>
+<div class="launch-actions">
+<button type="button" id="factory-save" disabled data-af="Bewaar weergawe vir dié sessie">Save session version</button>
+<button type="button" id="factory-source" disabled data-af="Laai HTML-bron af">Download HTML source</button>
+<button type="button" id="factory-quote" disabled data-af="Gebruik in kwotasie">Use in quotation</button>
+</div>
+<label><span data-af="Weergawes in dié sessie">Versions in this session</span><select id="factory-history" disabled></select></label>
+<button type="button" id="factory-restore" disabled data-af="Herstel gekose weergawe">Restore selected version</button>
+<p data-af="Die aflaai is ’n selfstandige HTML-lêer. Met ’n e-posadres open die vorm ’n konsep in die besoeker se e-posprogram.">The download is a standalone HTML file. With an email address, the form opens a draft in the visitor’s email app.</p>
+</div>
+</section>
+<section class="launch-panel">
+<h2 data-af="Bemarkingskonsepte">Marketing drafts</h2>
+<p data-af="Gebruik jou besigheidsnaam en beskrywing hierbo. Hersien die teks en bevestig die feite voordat jy dit publiseer.">Uses the business name and description above. Review the copy and verify the facts before publishing.</p>
+<label><span data-af="Formaat">Format</span><select id="marketing-format"><option value="facebook" data-af="Facebook-advertensie">Facebook ad</option><option value="instagram" data-af="Instagram-plasing">Instagram post</option><option value="short" data-af="TikTok- of Shorts-draaiboek">TikTok or Shorts script</option><option value="poster" data-af="Plakkaatteks">Poster copy</option><option value="launch" data-af="Bekendstelling">Launch announcement</option><option value="seo" data-af="SEO-artikelraamwerk">SEO article outline</option><option value="calendar" data-af="Veldtogkalender">Campaign calendar</option><option value="description" data-af="Besigheidsbeskrywing">Business description</option></select></label>
+<button type="button" id="marketing-build" data-af="Skep redigeerbare konsep">Create editable draft</button>
+<label><span data-af="Konsepteks">Draft text</span><textarea id="marketing-copy" rows="8" maxlength="5000"></textarea></label>
+<button type="button" id="marketing-export" data-af="Laai konsep af">Download draft</button>
+</section>
+</main>
+<footer><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a><a href="https://wa.me/27822835465">WhatsApp</a><button type="button" data-data-mode></button><button type="button" data-install hidden></button><p lang="en">BORING WEBSITES SUCK.</p></footer>
+</body></html>

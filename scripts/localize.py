@@ -47,3 +47,36 @@ not_found = (output / "404.html").read_text()
 (af / "404.html").write_text(not_found.replace('lang="en-ZA"', 'lang="af-ZA"')
     .replace('Page missing', 'Bladsy vermis').replace('PAGE', 'BLADSY').replace('MISSING.', 'VERMIS.')
     .replace('href="/"', 'href="/af/"').replace('BACK TO', 'TERUG NA'))
+
+extra = {
+    "factory": ("Website Factory", "Webwerfbouer", "Ontwerp, toets en laai ’n selfoonvriendelike besigheidswebwerf af."),
+    "regions": ("Web design in the Free State", "Webontwerp in die Vrystaat", "Webwerfbeplanning vanuit Bethlehem vir ondernemings regoor die Vrystaat."),
+    "command": ("Private workspace", "Privaat werkruimte", ""),
+}
+for key, (english, afrikaans, description) in extra.items():
+    path = output / f"{key}.html"
+    source = path.read_text()
+    localized = (re.sub(pattern, translate, source)
+        .replace('lang="en-ZA"', 'lang="af-ZA"', 1).replace(english, afrikaans)
+        .replace('aria-label="Main navigation"', 'aria-label="Hoofnavigasie"')
+        .replace('aria-label="Preview controls"', 'aria-label="Voorskoukontroles"')
+        .replace('BETHLEHEM · FREE STATE · SOUTH AFRICA', 'BETHLEHEM · VRYSTAAT · SUID-AFRIKA'))
+    localized = re.sub(r'<a\b([^<>]*?)href="[^"]+"([^<>]*?\bdata-local="([^"]+)"[^<>]*?)>',
+        lambda m: f'<a{m[1]}href="/af{m[3]}"{m[2]}>', localized)
+    localized = re.sub(rf'<a\b([^<>]*?)href="/af/{key}"([^<>]*?\bdata-switch[^<>]*?)>Afrikaans</a>',
+        lambda m: f'<a{m[1]}href="/{key}"{m[2].replace(chr(34)+"af"+chr(34),chr(34)+"en"+chr(34))}>English</a>', localized)
+    if description:
+        localized = re.sub(r'(<meta name="description" content=")[^"]+', r'\g<1>'+description, localized)
+    path.write_text(seo(source, f"/{key}", "en"))
+    (af / path.name).write_text(seo(localized, f"/{key}", "af"))
+
+studio_af = (af / "studio.html").read_text()
+(af / "studio.html").write_text(studio_af.replace('href="/factory"', 'href="/af/factory"').replace('href="/command"', 'href="/af/command"'))
+
+from hashlib import sha256
+digest = sha256()
+for path in sorted(output.rglob("*")):
+    if path.is_file() and path.name != "sw.js":
+        digest.update(path.read_bytes())
+worker = output / "sw.js"
+worker.write_text(worker.read_text().replace("__BUILD__", digest.hexdigest()[:16]))

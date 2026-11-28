@@ -3,7 +3,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(self), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   Strict-Transport-Security: max-age=31536000
 
 /mascot.webp
@@ -17,3 +17,14 @@
 
 /studio.js
   Cache-Control: public, max-age=300
+
+/sw.js
+  Cache-Control: no-cache
+
+/command
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+
+/af/command
+  Cache-Control: no-store
+  X-Robots-Tag: noindex

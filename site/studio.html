@@ -16,10 +16,12 @@
 <script defer src="./i18n.js"></script>
 <script defer src="./studio.js"></script>
 <script type="module" src="/opportunity.js"></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<script defer src="/pwa.js"></script>
 </head>
 <body class="studio">
 <a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
-<header><a class="logo" href="./" data-home="">prime<span>8</span>pixels</a><nav aria-label="Studio"><a href="#concept" data-af="Konsep">Concept</a><a href="#growth" data-af="Groei">Growth</a><a href="#acquisition" data-af="Besigheidsnavorsing">Business research</a><a href="./#quote" data-home="#quote" data-af="Kry ’n kwotasie">Get a quote</a></nav><button class="btn small" type="button" id="language" lang="af">Afrikaans</button></header>
+<header><a class="logo" href="./" data-home="">prime<span>8</span>pixels</a><nav aria-label="Studio"><a href="#concept" data-af="Konsep">Concept</a><a href="#growth" data-af="Groei">Growth</a><a href="#acquisition" data-af="Besigheidsnavorsing">Business research</a><a href="/factory" data-local-route="/factory" data-af="Webwerfbouer">Website factory</a><a href="/command" data-local-route="/command" data-af="Privaat bestuur">Private workspace</a><a href="./#quote" data-home="#quote" data-af="Kry ’n kwotasie">Get a quote</a><a href="mailto:prim8pixels777@gmail.com" data-af="E-pos">Email</a></nav><button class="btn small" type="button" id="language" lang="af">Afrikaans</button></header>
 <main id="main" tabindex="-1">
 <section class="hero studio-hero">
 <div class="eyebrow" data-af="BOU. TOETS. VERBETER.">BUILD. TEST. REFINE.</div>
@@ -105,7 +107,7 @@
 <h2 data-af="Projekportaal">Project portal</h2>
 <form id="portal-form"><label><span data-af="Privaat toegangskode">Private access code</span><input id="portal-token" type="password" pattern="[a-f0-9]{64}" autocomplete="off" required></label>
 <div class="tools"><button type="submit" data-af="Wys projekte">View projects</button><button type="button" id="portal-clear" data-af="Meld af">Sign out</button></div></form>
-<ul id="portal-results" aria-live="polite"></ul>
+<p><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a></p><ul id="portal-results" aria-live="polite"></ul>
 </section>
 <section class="panel" id="updates" hidden>
 <h2 data-af="E-posopdaterings">Email updates</h2>
@@ -151,7 +153,7 @@
 <div class="tools"><button type="submit" data-af="Berei konsep en konsepboodskap voor">Prepare concept and outreach draft</button><button id="prospect-save" type="button" hidden data-af="Stoor in CRM">Save in CRM</button><button id="prospect-list" type="button" hidden data-af="Wys CRM-inskrywings">View saved prospects</button></div>
 </form>
 <label id="prospect-auth" hidden><span data-af="Operateur se toegangskode">Operator access code</span><input id="prospect-token" type="password" maxlength="64" autocomplete="off"></label>
-<p id="prospect-status" role="status"></p>
+<p><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a></p><p id="prospect-status" role="status"></p>
 <output id="improvement-report" aria-live="polite"></output>
 <div class="tools" id="report-tools" hidden><button id="download-report" type="button" data-af="Laai verbeteringsverslag af">Download improvement report</button>
 <button id="report-quote" type="button" data-af="Maak pasgemaakte kwotasie oop">Open tailored quote</button></div><ul id="prospect-records" aria-live="polite"></ul>
@@ -181,8 +183,8 @@
 </form><output id="marketing-admin-result" aria-live="polite"></output>
 </details>
 <p data-af="Kontak prime8pixels via die webwerf se WhatsApp-skakel vir privaatheidsnavrae of versoeke oor inligting wat jy gedeel het.">Use the site's WhatsApp contact for privacy enquiries or requests about information you shared.</p>
-</section>
+<p><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a></p></section>
 </div>
 </main>
-<footer><a href="./" data-home="">prime8pixels</a><p>BORING WEBSITES SUCK.</p></footer>
+<footer><a href="./" data-home="">prime8pixels</a><p>BORING WEBSITES SUCK.</p><button type="button" class="small data-mode" data-data-mode></button><button type="button" class="small" data-install hidden></button></footer>
 </body></html>

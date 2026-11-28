@@ -184,6 +184,9 @@ byId('language').addEventListener('click', event => {
   for (const link of document.querySelectorAll('[data-home]')) {
     link.href = (af ? '/af/' : '/') + (link.dataset.home || '');
   }
+  for (const link of document.querySelectorAll('[data-local-route]')) {
+    link.href = (af ? '/af' : '') + link.dataset.localRoute;
+  }
   const pathname = location.pathname.endsWith('.html') ? 'studio.html' : 'studio';
   history.replaceState(null, '', (af ? '/af/' : '/') + pathname + location.hash);
   event.currentTarget.textContent = af ? 'English' : 'Afrikaans';

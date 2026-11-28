@@ -2,7 +2,7 @@ name: Check prime8pixels Pages build
 
 on:
   push:
-    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience]
+    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience, infinity-x-launch]
   workflow_dispatch:
 
 concurrency:
@@ -25,7 +25,7 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.65.1
       - run: npx playwright install --with-deps chromium
       - run: |
-          python3 -m http.server 8080 --bind 127.0.0.1 --directory cloudflare-dist &
+          python3 scripts/serve-test.py &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           for attempt in 1 2 3 4 5; do

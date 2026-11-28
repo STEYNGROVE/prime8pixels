@@ -1,0 +1,51 @@
+<!doctype html><html lang="en-ZA">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Private workspace | prime8pixels</title><link rel="canonical" href="https://prime8pixels.pages.dev/command">
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/launch.css">
+<script type="module" src="/command.js"></script>
+</head>
+<body><a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
+<header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="mailto:prim8pixels777@gmail.com" data-af="Ondersteuning">Support</a></nav><a class="btn small" href="/af/command" data-switch lang="af">Afrikaans</a></header>
+<main class="launch" id="main" tabindex="-1">
+<section class="launch-intro"><p class="eyebrow">INFINITY X</p><h1 data-af="Privaat werkruimte">Private workspace</h1>
+<p data-af="Gebruik jou private toegangskode. Kliënte sien slegs die inskrywings wat met hul eie rekening gedeel is.">Use your private access code. Customers see only records shared with their own account.</p></section>
+<section class="launch-panel">
+<form id="workspace-auth">
+<label><span data-af="Privaat toegangskode">Private access code</span><input id="workspace-token" type="password" pattern="[0-9a-f]{64}" autocomplete="off" required></label>
+<div class="launch-actions"><button type="submit" class="btn small" data-af="Maak werkruimte oop">Open workspace</button><button id="workspace-logout" type="button" hidden data-af="Meld af">Sign out</button></div>
+</form>
+<p><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a></p>
+<output id="workspace-status" aria-live="polite"></output>
+</section>
+<section class="launch-panel" id="workspace-overview" hidden>
+<h2 data-af="Bedryfsoorsig">Operations overview</h2>
+<pre id="workspace-totals"></pre><pre id="workspace-health"></pre>
+<h3 data-af="Voorspellings met jou aannames">Forecast from your assumptions</h3>
+<label><span data-af="Maande">Months</span><input id="forecast-months" type="number" min="1" max="120" value="12"></label>
+<label><span data-af="Verwagte maandelikse koste (R)">Expected monthly cost (R)</span><input id="forecast-cost" type="number" min="0" max="100000000" value="0"></label>
+<label><span data-af="Verwagte maandelikse opbrengs per kliënt (R)">Expected monthly revenue per customer (R)</span><input id="forecast-customer" type="number" min="0" max="100000000" value="0"></label>
+<output id="forecast" aria-live="polite"></output>
+</section>
+<section class="launch-panel" id="workspace-records" hidden>
+<h2 data-af="Inskrywings">Records</h2>
+<button id="workspace-export" type="button" data-af="Laai sigbare inskrywings af">Export visible records</button>
+<ul id="workspace-list"></ul>
+</section>
+<section class="launch-panel" id="workspace-edit" hidden>
+<h2 data-af="Bestuur inskrywing">Manage record</h2>
+<form id="workspace-form">
+<label><span data-af="Tipe">Type</span><select name="kind" id="workspace-kind"></select></label>
+<label><span data-af="Titel">Title</span><input name="title" maxlength="100" required></label>
+<label><span data-af="Status">Status</span><select name="state"><option value="open" data-af="Oop">Open</option><option value="active" data-af="Aktief">Active</option><option value="closed" data-af="Afgehandel">Closed</option></select></label>
+<label><span data-af="Besonderhede">Details</span><textarea name="description" maxlength="1500"></textarea></label>
+<label><span data-af="Bedrag in rand (maandeliks vir intekeninge)">Amount in rand (monthly for subscriptions)</span><input name="amount" type="number" min="0" max="100000000" step=".01" value="0" required></label>
+<label><span data-af="Sperdatum">Due date</span><input name="date" type="date"></label>
+<label class="launch-actions"><input name="visible" type="checkbox"><span data-af="Deel met kliënte in hierdie rekening">Share with customers in this account</span></label>
+<div class="launch-actions"><button type="submit" class="btn small" data-af="Stoor inskrywing">Save record</button><button type="button" id="workspace-new" data-af="Nuwe inskrywing">New record</button></div>
+</form>
+<output id="workspace-save-status" aria-live="polite"></output>
+<h3 data-af="Onlangse ouditaktiwiteit">Recent audit activity</h3><pre id="workspace-audit"></pre>
+</section>
+</main><footer><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a><p lang="en">BORING WEBSITES SUCK.</p></footer>
+</body></html>
