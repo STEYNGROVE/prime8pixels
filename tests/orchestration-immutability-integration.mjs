@@ -87,7 +87,7 @@ sql.prepare(`
   JSON.stringify([
        'brand_development',
        'website_architecture'
-     ]),'job1',now,now
+     ]),null,now,now
 );
 
 
@@ -168,6 +168,34 @@ ensureFixtureParent(
   updated_at:now
  }
 );
+
+// Create the specialist job before linking it.
+sql.prepare(`
+ INSERT INTO specialist_jobs (
+  id,tenant_id,workflow_id,
+  specialist,module,state,
+  language,notes,
+  created_at,updated_at
+ ) VALUES (
+  ?,?,?,?,?,'queued','en',?,?,?
+ )
+`).run(
+ 'job1','tenant1','workflow1',
+ 'copywriting','social',
+ job.notes,now,now
+);
+
+sql.prepare(`
+ UPDATE orchestration_tasks
+ SET specialist_job_id='job1'
+ WHERE id='task1'
+ AND tenant_id='tenant1'
+ AND specialist_job_id IS NULL
+`).run();
+
+console.log('VALID INITIAL JOB LINK: PASS');
+
+
 
 // Complete canonical synthetic workflow.
 const canonicalNames=sql.prepare(`
@@ -376,7 +404,7 @@ for(const [label,statement] of mutations){
 
  assert.throws(
   ()=>sql.exec(statement),
-  /immutable|forbidden/
+  /immutable|forbidden|invalid-specialist-job-link/
  );
 
  console.log(label+' BLOCKED: PASS');

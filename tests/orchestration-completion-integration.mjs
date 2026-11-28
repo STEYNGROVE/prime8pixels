@@ -87,7 +87,7 @@ sql.prepare(`
   JSON.stringify([
        'brand_development',
        'website_architecture'
-     ]),'job1',now,now
+     ]),null,now,now
 );
 
 
@@ -168,6 +168,34 @@ ensureFixtureParent(
   updated_at:now
  }
 );
+
+// Create the specialist job before linking it.
+sql.prepare(`
+ INSERT INTO specialist_jobs (
+  id,tenant_id,workflow_id,
+  specialist,module,state,
+  language,notes,
+  created_at,updated_at
+ ) VALUES (
+  ?,?,?,?,?,'queued','en',?,?,?
+ )
+`).run(
+ 'job1','tenant1','workflow1',
+ 'copywriting','social',
+ job.notes,now,now
+);
+
+sql.prepare(`
+ UPDATE orchestration_tasks
+ SET specialist_job_id='job1'
+ WHERE id='task1'
+ AND tenant_id='tenant1'
+ AND specialist_job_id IS NULL
+`).run();
+
+console.log('VALID INITIAL JOB LINK: PASS');
+
+
 
 // Complete canonical synthetic workflow.
 const canonicalNames=sql.prepare(`
@@ -336,27 +364,44 @@ for(const task of plan.createPlan()){
   specialist:name
  });
 
- sql.prepare(`
-  INSERT INTO specialist_jobs (
-   id,tenant_id,workflow_id,
-   specialist,module,state,
-   language,notes,result,
-   created_at,updated_at
-  ) VALUES (
-   ?,?,?,?,?, 'accepted',
-   'en',?,?,?,?
-  )
-  ON CONFLICT(id) DO UPDATE SET
-   state='accepted',
-   notes=excluded.notes,
-   result=excluded.result,
-   source=NULL,
-   updated_at=excluded.updated_at
- `).run(
-  jobId,tenant,'workflow1',
-  name,task.module,
-  notes,result,now,now
- );
+
+ const existingJob=sql.prepare(`
+  SELECT id FROM specialist_jobs
+  WHERE id=?
+ `).get(jobId);
+
+ if(existingJob){
+
+  sql.prepare(`
+   UPDATE specialist_jobs
+   SET state='accepted',
+       notes=?,
+       result=?,
+       source=NULL,
+       updated_at=?
+   WHERE id=?
+  `).run(notes,result,now,jobId);
+
+ }else{
+
+  sql.prepare(`
+   INSERT INTO specialist_jobs (
+    id,tenant_id,workflow_id,
+    specialist,module,state,
+    language,notes,result,
+    created_at,updated_at
+   ) VALUES (
+    ?,?,?,?,?,'accepted',
+    'en',?,?,?,?
+   )
+  `).run(
+   jobId,tenant,'workflow1',
+   name,task.module,
+   notes,result,now,now
+  );
+
+ }
+
 
  sql.prepare(`
   UPDATE orchestration_tasks
