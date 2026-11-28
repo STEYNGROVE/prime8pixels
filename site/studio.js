@@ -414,7 +414,11 @@ function renderAudit(report) {
         message('Device-width viewport: ', 'Toestelwydte-viewport: ') + yn(h.viewport)
       );
     }
-    lines.push(message('One edge request. Timing and viewport checks do not measure browser rendering or field performance.', 'Een randversoek. Tyd en viewportkontroles meet nie blaaierweergawe of werklike gebruikersprestasie nie.'));
+    for (const link of report.links || []) {
+      lines.push(message('Internal link sample: ', 'Interne skakelsteekproef: ') + link.url + ' · ' +
+        (link.status === null ? message('unavailable', 'onbeskikbaar') : 'HTTP ' + link.status));
+    }
+    lines.push(message('Page edge request. Timing and viewport checks do not measure browser rendering or field performance.', 'Randversoek vir bladsy. Tyd en viewportkontroles meet nie blaaierweergawe of werklike gebruikersprestasie nie.'));
   } else {
     const labels = {
       performance: message('Performance', 'Werkverrigting'), seo: 'SEO',

@@ -75,6 +75,7 @@ export async function auditOwn(input, fetcher = fetch, Rewriter = HTMLRewriter) 
     const html = { titles: 0, description: false, canonical: false, headings: 0, images: 0,
       missingAlt: 0, viewport: false, language: false,
       signals: { booking: 0, catalogue: 0, enquiry: 0, forms: 0, modified: null } };
+    const sameSite = new Set();
     const rules = new Rewriter()
       .on('title', { element() { html.titles++; } })
       .on('h1', { element() { html.headings++; } })
@@ -83,6 +84,15 @@ export async function auditOwn(input, fetcher = fetch, Rewriter = HTMLRewriter) 
       .on('form', { element() { html.signals.forms++; } })
       .on('a[href]', { element(element) {
         const href = element.getAttribute('href') || '';
+        try {
+          const link = new URL(href, url);
+          if (sameSite.size < 4 && link.origin === url.origin && link.pathname !== url.pathname &&
+              !link.search && !link.username && !link.password &&
+              /^\/(?:af\/)?(?:studio|factory|regions)?\/?$/.test(link.pathname)) {
+            link.hash = '';
+            sameSite.add(link.href);
+          }
+        } catch {}
         const clue = href + ' ' + (element.getAttribute('aria-label') || '');
         if (/\b(?:book(?:ing|ings)?|appointments?|besprekings?|afsprake)\b/i.test(clue)) html.signals.booking++;
         if (/\b(?:shop|products?|catalog(?:ue)?|winkel|produkte|katalogus)\b/i.test(clue)) html.signals.catalogue++;
@@ -106,7 +116,16 @@ export async function auditOwn(input, fetcher = fetch, Rewriter = HTMLRewriter) 
             element.getAttribute('href')?.trim()) html.canonical = true;
       } });
     await rules.transform(new Response(body.source, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })).text();
-    return { ...report, bytes: body.bytes, truncated: body.truncated, html };
+    const links = await Promise.all([...sameSite].map(async destination => {
+      try {
+        const target = await fetcher(destination, { method: 'HEAD', redirect: 'manual', signal });
+        await target.body?.cancel();
+        return { url: destination, status: target.status };
+      } catch {
+        return { url: destination, status: null };
+      }
+    }));
+    return { ...report, links, bytes: body.bytes, truncated: body.truncated, html };
   }
   throw new Error('redirect limit');
 }

@@ -79,7 +79,10 @@ function render(data) {
   ].join('\n');
   get('workspace-health').textContent = [
     ...data.providers.map(row => [row.provider, row.last_status || t('No HTTP response','Geen HTTP-antwoord'), row.checked_at && new Date(row.checked_at*1000).toISOString()].filter(Boolean).join(' · ')),
-    ...data.snapshots.map(row => [row.kind === 'regional' ? t('Regional snapshot','Streeksnapshot') : t('Provider cache','Verskafferkas'),row.category,new Date(row.fetched_at*1000).toISOString()].join(' · ')),
+    ...data.snapshots.map(row => [
+      Math.floor(Date.now()/1000)-row.fetched_at > (row.kind === 'regional' ? 30 : 7)*86400
+        ? t('Expired','Verval') : t('Within retention','Binne bewaartydperk'),
+      row.kind === 'regional' ? t('Regional snapshot','Streeksnapshot') : t('Provider cache','Verskafferkas'),row.category,new Date(row.fetched_at*1000).toISOString()].join(' · ')),
   ].join('\n');
   get('workspace-audit').textContent = data.events.map(row => [
     new Date(row.performed_at * 1000).toISOString(), types[row.kind], row.operation === 'create' ? t('Created','Geskep') : t('Updated','Opgedateer'), 'v' + row.version
