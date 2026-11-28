@@ -113,6 +113,38 @@ export async function reconcileJobs(
               AND j.tenant_id=?
               AND j.state=?
           )
+          AND (
+            ?!='accepted'
+            OR EXISTS (
+              SELECT 1
+              FROM orchestration_runs r
+              JOIN specialist_jobs j
+                ON j.id=orchestration_tasks.specialist_job_id
+                AND j.tenant_id=r.tenant_id
+                AND j.workflow_id=r.workflow_id
+              JOIN orchestration_evidence e
+                ON e.run_id=r.id
+                AND e.tenant_id=r.tenant_id
+                AND e.specialist=j.specialist
+              WHERE r.id=orchestration_tasks.run_id
+                AND r.tenant_id=orchestration_tasks.tenant_id
+                AND r.state IN ('pending','running','review')
+                AND j.specialist=orchestration_tasks.specialist
+                AND j.state='accepted'
+                AND j.result IS NOT NULL
+                AND e.state='approved'
+                AND e.approved_by IS NOT NULL
+                AND e.approved_at<=?
+                AND e.approved_at>=?
+                AND e.expires_at>?
+                AND e.notes=j.notes
+                AND e.source IS j.source
+                AND (
+                  orchestration_tasks.mode!='groq'
+                  OR e.public_consent=1
+                )
+            )
+          )
         RETURNING id
       `).bind(
         state,
@@ -120,7 +152,8 @@ export async function reconcileJobs(
           ? 'specialist-job-failed' : null,
         now,row.task_id,tenant,runId,
         row.task_state,row.job_id,
-        row.job_id,tenant,state
+        row.job_id,tenant,state,
+        state,now,now-7*86400,now
       ),
 
       db.prepare(`
