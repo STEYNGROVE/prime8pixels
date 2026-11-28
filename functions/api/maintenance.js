@@ -20,7 +20,10 @@ export async function onRequestPost({ request, env }) {
       env.STUDIO_DB.prepare("DELETE FROM discovery_snapshots WHERE (kind='provider' AND fetched_at<?) OR (kind='regional' AND fetched_at<?)")
         .bind(now - 7 * 86400, now - 30 * 86400),
     ]);
-    return json({ completed: true, removed: results.map(result => result.meta?.changes ?? 0) });
+    const { results: freshness } = await env.STUDIO_DB.prepare(
+      "SELECT category,fetched_at FROM discovery_snapshots WHERE kind='regional' ORDER BY category"
+    ).bind().all();
+    return json({ completed: true, removed: results.map(result => result.meta?.changes ?? 0), freshness });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

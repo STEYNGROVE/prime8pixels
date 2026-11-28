@@ -26,7 +26,7 @@ export async function onRequestGet({ request, env }) {
         ORDER BY updated_at DESC LIMIT 100`).bind(tenant).all();
       return json({ role: 'customer', records: results });
     }
-    const [records, events, money, prospects, projects, conversion] = await db.batch([
+    const [records, events, money, prospects, projects, conversion, workflow] = await db.batch([
       db.prepare('SELECT * FROM workspace_records WHERE tenant_id=? ORDER BY updated_at DESC LIMIT 100').bind(tenant),
       db.prepare('SELECT record_id,kind,operation,version,performed_at FROM workspace_events WHERE tenant_id=? ORDER BY performed_at DESC LIMIT 50').bind(tenant),
       db.prepare(`SELECT kind,SUM(amount_cents) total FROM workspace_records WHERE tenant_id=? AND
@@ -36,20 +36,24 @@ export async function onRequestGet({ request, env }) {
       db.prepare('SELECT COUNT(*) AS count FROM projects WHERE tenant_id=?').bind(tenant),
       tenant === 'prime8pixels' ? db.prepare(`SELECT event,SUM(count) AS count FROM conversion_totals
         WHERE day>=? GROUP BY event`).bind(Math.floor(Date.now()/86400000)-29) : db.prepare('SELECT 1 WHERE 0').bind(),
+      db.prepare('SELECT kind,state,COUNT(*) AS count FROM workspace_records WHERE tenant_id=? GROUP BY kind,state').bind(tenant),
     ]);
-    let providers = [], snapshots = [];
+    let providers = [], snapshots = [], usage = [];
     if (tenant === 'prime8pixels') {
       const summary = await db.batch([
         db.prepare('SELECT provider,last_status,checked_at,next_attempt FROM discovery_health ORDER BY provider'),
         db.prepare('SELECT category,kind,fetched_at FROM discovery_snapshots ORDER BY kind,category'),
+        db.prepare(`SELECT scope,hits FROM quota WHERE bucket=? AND scope IN
+          ('audit','prime','discover','conversions','privacy','prime-model')`).bind(Math.floor(Date.now()/86400000)*86400),
       ]);
       providers = summary[0].results;
       snapshots = summary[1].results;
+      usage = summary[2].results;
     }
     return json({ role: 'operator', records: records.results.map(({tenant_id, ...record}) => record), events: events.results,
       totals: Object.fromEntries(money.results.map(row => [row.kind, row.total])),
       prospects: prospects.results[0].count, projects: projects.results[0].count,
-      conversion: conversion.results, providers, snapshots });
+      conversion: conversion.results, workflow: workflow.results, providers, snapshots, usage });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

@@ -19,10 +19,14 @@
   }
   render();
   document.querySelector('#language')?.addEventListener('click', () => queueMicrotask(render));
+  function setupOffline() {
+    if (!low && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   data?.addEventListener('click', () => {
     low = !low;
     try { localStorage.setItem('prime8pixels-low-data', String(low)); } catch {}
     render();
+    setupOffline();
   });
   document.querySelector('[data-switch]')?.addEventListener('click', event => {
     try { localStorage.setItem('prime8pixels-language', event.currentTarget.lang === 'af' ? 'af' : 'en'); } catch {}
@@ -40,5 +44,5 @@
     install.hidden = true;
     try { await pending.prompt(); } catch {}
   });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  setupOffline();
 })();

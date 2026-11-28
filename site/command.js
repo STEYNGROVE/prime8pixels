@@ -76,8 +76,11 @@ function render(data) {
     t('Active monthly subscriptions: ','Aktiewe maandelikse intekeninge: ') + money(totals.subscription ?? 0),
     t('Open invoices: ','Oop fakture: ') + money(totals.invoice ?? 0),
     ...data.conversion.map(row => statuses[row.event] + ' (30d): ' + row.count),
+    ...data.workflow.filter(row => ['proposal','milestone','approval','revision','support'].includes(row.kind))
+      .map(row => [types[row.kind],states[row.state],row.count].join(' · ')),
   ].join('\n');
   get('workspace-health').textContent = [
+    ...data.usage.map(row => t('Daily quota consumption','Daaglikse kwotaverbruik') + ' · ' + row.scope + ' · ' + row.hits),
     ...data.providers.map(row => [row.provider, row.last_status || t('No HTTP response','Geen HTTP-antwoord'), row.checked_at && new Date(row.checked_at*1000).toISOString()].filter(Boolean).join(' · ')),
     ...data.snapshots.map(row => [
       Math.floor(Date.now()/1000)-row.fetched_at > (row.kind === 'regional' ? 30 : 7)*86400
