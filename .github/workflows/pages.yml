@@ -33,6 +33,7 @@ jobs:
             sleep 1
           done
           node scripts/check-browser.cjs
+          node scripts/check-infinity-browser.cjs
       - run: |
           python3 - <<'PY'
           import gzip
