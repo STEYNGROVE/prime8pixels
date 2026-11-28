@@ -23,6 +23,8 @@ jobs:
       - run: node --disable-warning=ExperimentalWarning scripts/check-api.mjs
       - run: |
           node tests/website-artifact.mjs
+          node tests/website-specification.mjs
+          node --disable-warning=ExperimentalWarning tests/website-intelligence.mjs
           node --disable-warning=ExperimentalWarning tests/website-artifact-store.mjs
           node --disable-warning=ExperimentalWarning tests/website-artifact-authorization.mjs
       - run: sh scripts/build-cloudflare.sh
