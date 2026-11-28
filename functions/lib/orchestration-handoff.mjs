@@ -112,6 +112,12 @@ export async function handoffTask(
     return {state:'invalid-evidence'};
   }
 
+  if (typeof input.evidenceId !== 'string' ||
+      !input.evidenceId ||
+      input.evidenceId.length > 100) {
+    return {state:'approval-required'};
+  }
+
   const jobId = crypto.randomUUID();
 
   const result = await db.batch([
@@ -145,6 +151,22 @@ export async function handoffTask(
           'qualified','designed','quoted',
           'approved','onboarded','delivery-ready'
         )
+        AND EXISTS (
+          SELECT 1
+          FROM orchestration_evidence e
+          WHERE e.id=?
+            AND e.tenant_id=t.tenant_id
+            AND e.run_id=t.run_id
+            AND e.specialist=t.specialist
+            AND e.state='approved'
+            AND e.approved_by IS NOT NULL
+            AND e.approved_at<=?
+            AND e.approved_at>=?
+            AND e.expires_at>?
+            AND e.notes=?
+            AND e.source IS ?
+            AND e.public_consent=?
+        )
         AND (
           SELECT COUNT(*)
           FROM specialist_jobs
@@ -156,7 +178,12 @@ export async function handoffTask(
       jobId,evidence.module,
       evidence.notes,evidence.source,
       now,now,taskId,tenant,runId,
-      token,now,tenant,now-86400
+      token,now,
+      input.evidenceId,
+      now,now-7*86400,now,
+      evidence.notes,evidence.source,
+      input.publicConsent===true?1:0,
+      tenant,now-86400
     ),
 
     db.prepare(`

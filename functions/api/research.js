@@ -117,7 +117,7 @@ export async function onRequestPost({request,env}) {
     const statements = [];
 
     for (const raw of data.records) {
-      const record = normalizeEvidence(raw,now*1000);
+      const record = normalizeEvidence(raw,Date.now());
 
       if (!record || seen.has(record.id)) {
         return json({error:'invalid evidence'},400);

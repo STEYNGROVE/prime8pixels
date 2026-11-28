@@ -202,9 +202,109 @@ assert.equal(
   task.specialist,'business_discovery'
 );
 
+const evidenceId = crypto.randomUUID();
+
+sql.prepare(`
+  INSERT INTO orchestration_evidence (
+    id,tenant_id,run_id,specialist,
+    notes,public_consent,state,
+    approved_by,approved_at,expires_at,
+    created_at,updated_at
+  ) VALUES (
+    ?,?,?,?,?,
+    0,'approved',?,?,?,?,?
+  )
+`).run(
+  evidenceId,tenant,run.id,
+  task.specialist,'accommodation',
+  'synthetic-operator',
+  now,now+86400,now,now
+);
+
 const input = {
-  notes:'accommodation'
+  notes:'accommodation',
+  evidenceId
 };
+
+const missingApproval = await handoffTask(
+  env,tenant,run.id,task.id,
+  task.lease_token,
+  {notes:'accommodation'},now
+);
+
+assert.equal(
+  missingApproval.state,
+  'approval-required'
+);
+
+console.log('MISSING APPROVAL HANDOFF: PASS');
+
+sql.prepare(`
+  UPDATE orchestration_evidence
+  SET state='revoked'
+  WHERE id=?
+`).run(evidenceId);
+
+const revoked = await handoffTask(
+  env,tenant,run.id,task.id,
+  task.lease_token,input,now
+);
+
+assert.equal(revoked.state,'blocked');
+
+assert.equal(sql.prepare(`
+  SELECT COUNT(*) AS count
+  FROM specialist_jobs
+`).get().count,0);
+
+console.log('ATOMIC REVOCATION BLOCK: PASS');
+
+sql.prepare(`
+  UPDATE orchestration_evidence
+  SET state='approved',expires_at=?
+  WHERE id=?
+`).run(now-1,evidenceId);
+
+const expired = await handoffTask(
+  env,tenant,run.id,task.id,
+  task.lease_token,input,now
+);
+
+assert.equal(expired.state,'blocked');
+
+console.log('ATOMIC EXPIRY BLOCK: PASS');
+
+sql.prepare(`
+  UPDATE orchestration_evidence
+  SET expires_at=?
+  WHERE id=?
+`).run(now+86400,evidenceId);
+
+const modified = await handoffTask(
+  env,tenant,run.id,task.id,
+  task.lease_token,
+  {...input,notes:'food'},now
+);
+
+assert.equal(modified.state,'blocked');
+
+console.log('APPROVED CONTENT INTEGRITY: PASS');
+
+const forged = await handoffTask(
+  env,tenant,run.id,task.id,
+  task.lease_token,
+  {...input,evidenceId:'forged-id'},now
+);
+
+assert.equal(forged.state,'blocked');
+
+console.log('FORGED APPROVAL REJECTION: PASS');
+
+assert.equal(sql.prepare(`
+  SELECT COUNT(*) AS count
+  FROM specialist_jobs
+`).get().count,0);
+
 
 const denied = await handoffTask(
   env,other,run.id,task.id,
