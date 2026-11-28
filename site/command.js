@@ -1296,6 +1296,247 @@ get('commercial-workflow').addEventListener('click',()=>{
 
   content.append(approval);
 
+  const submission=document.createElement('section');
+
+  submission.append(
+   element('h3',language(
+    'Specialist evidence submission',
+    'Spesialisbewys indiening'
+   ))
+  );
+
+  const specialistSelect=document.createElement('select');
+
+  specialistSelect.setAttribute(
+   'aria-label',
+   language('Specialist','Spesialis')
+  );
+
+  const specialists=[
+   'business_discovery',
+   'lead_verification',
+   'opportunity_scoring',
+   'website_diagnostics',
+   'competitor_research',
+   'website_architecture',
+   'brand_development',
+   'ui_ux_design',
+   'copywriting',
+   'frontend_engineering',
+   'backend_engineering',
+   'seo_optimization',
+   'accessibility',
+   'performance_optimization',
+   'security_review',
+   'quality_assurance',
+   'marketing_content',
+   'growth_strategy',
+   'sales_proposals',
+   'project_management',
+   'customer_support'
+  ];
+
+  for(const name of specialists){
+
+   const option=element(
+    'option',
+    name.replaceAll('_',' ')
+   );
+
+   option.value=name;
+   specialistSelect.append(option);
+
+  }
+
+  const evidenceNotes=document.createElement('textarea');
+
+  evidenceNotes.maxLength=400;
+  evidenceNotes.rows=5;
+
+  evidenceNotes.placeholder=language(
+   'Verified evidence and task instructions',
+   'Geverifieerde bewyse en taakinstruksies'
+  );
+
+  evidenceNotes.setAttribute(
+   'aria-label',
+   evidenceNotes.placeholder
+  );
+
+  const evidenceSource=document.createElement('input');
+
+  evidenceSource.type='url';
+  evidenceSource.placeholder='https://';
+
+  evidenceSource.setAttribute(
+   'aria-label',
+   language('Public source URL','Openbare bron URL')
+  );
+
+  const submissionStatus=document.createElement('pre');
+
+  submissionStatus.setAttribute(
+   'aria-live','polite'
+  );
+
+  const submitEvidence=element(
+   'button',
+   language(
+    'Submit evidence for review',
+    'Dien bewyse vir hersiening in'
+   )
+  );
+
+  submitEvidence.type='button';
+  submitEvidence.className='btn small';
+
+  let submissionBusy=false;
+
+  submitEvidence.addEventListener(
+   'click',
+   async()=>{
+
+    if(submissionBusy)return;
+
+    const run=runInput.value.trim();
+    const token=approvalToken.value.trim();
+    const notes=evidenceNotes.value.trim();
+    const source=evidenceSource.value.trim();
+    const specialist=specialistSelect.value;
+    const consent=publicConsent.checked;
+    const confirmed=approvalConfirmed.checked;
+
+    approvalToken.value='';
+    approvalConfirmed.checked=false;
+    publicConsent.checked=false;
+    reconfirmed.checked=false;
+
+    if(
+     !validUUID(run) ||
+     !/^[a-f0-9]{64}$/.test(token) ||
+     !specialists.includes(specialist) ||
+     !notes ||
+     notes.length>400 ||
+     !confirmed
+    ){
+
+     submissionStatus.textContent=language(
+      'Select workflow, enter evidence and operator code, then confirm.',
+      'Kies werkvloei, voer bewyse en operateurskode in en bevestig.'
+     );
+
+     return;
+
+    }
+
+    if(source){
+
+     try{
+
+      const url=new URL(source);
+
+      if(
+       url.protocol!=='https:' ||
+       url.username ||
+       url.password
+      )throw new Error('Invalid source');
+
+     }catch{
+
+      submissionStatus.textContent=language(
+       'A valid HTTPS source is required.',
+       'Geldige HTTPS-bron word vereis.'
+      );
+
+      return;
+
+     }
+
+    }
+
+    submissionBusy=true;
+    submitEvidence.disabled=true;
+
+    const current=generation;
+
+    try{
+
+     const response=await fetch(
+      '/api/orchestration',
+      {
+       method:'POST',
+       cache:'no-store',
+       redirect:'error',
+       credentials:'same-origin',
+
+       headers:{
+        Authorization:'Bearer '+token,
+        Accept:'application/json',
+        'Content-Type':'application/json'
+       },
+
+       body:JSON.stringify({
+        action:'submit-evidence',
+        run,
+        specialist,
+        notes,
+        ...(source?{source}:{}),
+        publicConsent:consent,
+        confirmed:true
+       })
+
+      }
+     );
+
+     const data=await response.json();
+
+     if(current!==generation)return;
+
+     submissionStatus.textContent=
+      'HTTP '+response.status+'\\n'+
+      JSON.stringify(data,null,2);
+
+     if(response.ok){
+
+      evidenceNotes.value='';
+      evidenceSource.value='';
+
+     }
+
+    }catch{
+
+     if(current!==generation)return;
+
+     submissionStatus.textContent=language(
+      'Outcome unknown. Inspect workflow before retrying.',
+      'Uitkoms onbekend. Inspekteer werkvloei voor herhaling.'
+     );
+
+    }finally{
+
+     submissionBusy=false;
+     submitEvidence.disabled=false;
+
+    }
+
+   }
+  );
+
+  submission.append(
+   element('p',language(
+    'Use the workflow, operator code and confirmation fields above. Submission does not approve evidence.',
+    'Gebruik die werkvloei, operateurskode en bevestiging hierbo. Indiening keur nie bewyse goed nie.'
+   )),
+   specialistSelect,
+   evidenceNotes,
+   evidenceSource,
+   submitEvidence,
+   submissionStatus
+  );
+
+  content.append(submission);
+
+
   const selector=document.createElement('section');
 
   selector.append(
