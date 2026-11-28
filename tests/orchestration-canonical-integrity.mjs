@@ -387,6 +387,23 @@ for(const [label,value] of [
 
  sql.exec('SAVEPOINT corruption_test');
 
+ mustReject('LINKED TASK DELETION BLOCKED',()=>{
+
+  sql.prepare(`
+   DELETE FROM orchestration_tasks
+   WHERE id=?
+  `).run(graphTask.id);
+
+ });
+
+ // Simulate privileged corruption exclusively
+ // inside this temporary test savepoint.
+ sql.exec(`
+  DROP TRIGGER orchestration_linked_task_delete
+ `);
+
+
+
  try{
 
   sql.prepare(`

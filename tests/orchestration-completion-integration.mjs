@@ -503,6 +503,26 @@ scenario('WITHDRAWN GROQ CONSENT BLOCKED',()=>{
 
 scenario('MISSING SPECIALIST BLOCKED',()=>{
 
+ assert.throws(()=>{
+
+  sql.exec(`
+   DELETE FROM orchestration_tasks
+   WHERE specialist='customer_support'
+   AND run_id='run1'
+  `);
+
+ },/linked-task-deletion-forbidden/);
+
+ console.log('LINKED TASK DELETION BLOCKED: PASS');
+
+ // Simulate privileged corruption exclusively
+ // inside this temporary test savepoint.
+ sql.exec(`
+  DROP TRIGGER orchestration_linked_task_delete
+ `);
+
+
+
  sql.exec(`
   DELETE FROM orchestration_evidence
   WHERE specialist='customer_support'
