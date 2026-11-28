@@ -1,3 +1,4 @@
+import { renewApproval } from '../lib/orchestration-renewal.mjs';
 import {
   digest,json,readJson,takeQuota
 } from '../lib/http.mjs';
@@ -149,7 +150,7 @@ export async function onRequestPost({
 
     if (!data || ![
       'create','submit-evidence',
-      'approve-evidence','revoke-evidence',
+      'approve-evidence','revoke-evidence','renew-evidence',
       'pause','resume'
     ].includes(data.action)) {
       return json({error:'invalid action'},400);
@@ -312,6 +313,53 @@ export async function onRequestPost({
       return json({
         error:'confirmation required'
       },400);
+    }
+
+
+    if(data.action==='renew-evidence'){
+
+      if(
+        typeof data.evidence!=='string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+          .test(data.evidence)
+      ){
+        return json({
+          error:'invalid evidence identifier'
+        },400);
+      }
+
+      const renewal=await renewApproval(
+        env,
+        tenant,
+        run.id,
+        data.evidence,
+        {
+          confirmed:data.confirmed===true,
+          evidenceReconfirmed:
+            data.evidenceReconfirmed===true,
+          publicConsent:data.publicConsent===true
+        },
+        now
+      );
+
+      const statuses={
+        renewed:200,
+        'already-valid':200,
+        'not-found':404,
+        'confirmation-required':400,
+        'consent-required':403,
+        disabled:503,
+        conflict:409,
+        'approval-not-renewable':409,
+        'invalid-original-approval':409,
+        'task-not-renewable':409,
+        'invalid-evidence':400
+      };
+
+      return json(
+        renewal,
+        statuses[renewal.state]??503
+      );
     }
 
     const approve =
