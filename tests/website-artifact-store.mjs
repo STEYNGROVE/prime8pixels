@@ -212,38 +212,83 @@ await assert.rejects(
 
 console.log('CROSS-TENANT CREATION DENIED: PASS');
 
-// Synthetic fixture only: bypass completion
-// trigger to isolate artifact storage tests.
-// Never execute this against production.
+const tasks=sql.prepare(`
+ SELECT id,specialist,module,mode
+ FROM orchestration_tasks
+ WHERE tenant_id=? AND run_id=?
+`).all(tenant,run.id);
 
-sql.exec(`
- DROP TRIGGER IF EXISTS
- orchestration_completed_requires_authorization
-`);
+assert.equal(tasks.length,21);
 
-const completionTriggers = sql.prepare(`
- SELECT name,sql FROM sqlite_master
- WHERE type='trigger'
- AND tbl_name='orchestration_runs'
-`).all();
+// Seed accepted synthetic specialist results.
+// All database authorization triggers remain active.
 
-for(const trigger of completionTriggers){
- if(
-  /BEFORE UPDATE/i.test(trigger.sql) &&
-  /completed/i.test(trigger.sql)
- ){
-  sql.exec(
-   'DROP TRIGGER "' +
-   trigger.name.replaceAll('"','""') + '"'
-  );
- }
+for(const task of tasks){
+
+ const jobId=crypto.randomUUID();
+ const evidenceId=crypto.randomUUID();
+
+ const notes='Synthetic authorization fixture';
+
+ sql.prepare(`
+  INSERT INTO specialist_jobs (
+   id,tenant_id,workflow_id,
+   specialist,module,state,language,
+   notes,result,created_at,updated_at
+  ) VALUES (
+   ?,?,?,?,?,'accepted','en',?,?,?,?
+  )
+ `).run(
+  jobId,tenant,workflow,
+  task.specialist,task.module,
+  notes,
+  JSON.stringify({type:'synthetic-fixture'}),
+  now,now
+ );
+
+ sql.prepare(`
+  INSERT INTO orchestration_evidence (
+   id,tenant_id,run_id,specialist,
+   notes,public_consent,state,
+   approved_by,approved_at,expires_at,
+   created_at,updated_at
+  ) VALUES (
+   ?,?,?,?,?,?,'approved',?,?,?,?,?
+  )
+ `).run(
+  evidenceId,tenant,run.id,
+  task.specialist,notes,
+  task.mode==='groq'?1:0,
+  'synthetic-operator',
+  now,now+86400,now,now
+ );
+
+ sql.prepare(`
+  UPDATE orchestration_tasks
+  SET specialist_job_id=?,
+      state='accepted',
+      updated_at=?
+  WHERE id=? AND tenant_id=?
+ `).run(jobId,now,task.id,tenant);
 }
+
+const authorized=sql.prepare(`
+ SELECT COUNT(*) AS count
+ FROM orchestration_authorized_dependencies
+ WHERE tenant_id=? AND run_id=?
+`).get(tenant,run.id);
+
+assert.equal(authorized.count,21);
+
+console.log('21 SPECIALIST AUTHORIZATIONS: PASS');
 
 sql.prepare(`
  UPDATE orchestration_runs
- SET state='completed'
+ SET state='completed',updated_at=?
  WHERE tenant_id=? AND id=?
-`).run(tenant,run.id);
+`).run(now,tenant,run.id);
+
+console.log('SECURE COMPLETION TRIGGER: PASS');
 
 const first = await createWebsiteArtifact(
  db,tenant,run.id,specification
