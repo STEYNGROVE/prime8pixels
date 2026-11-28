@@ -167,6 +167,19 @@
 <button type="submit" data-af="Dien versoek in">Submit request</button>
 <output id="marketing-result" aria-live="polite"></output>
 </form>
+<details id="marketing-ops" hidden>
+<summary data-af="Bemarkingsprivaatheid vir operateurs">Marketing privacy for operators</summary>
+<form id="marketing-admin">
+<label><span data-af="Operateur se toegangskode">Operator access code</span><input id="marketing-admin-token" type="password" pattern="[0-9a-f]{64}" autocomplete="off" required></label>
+<label><span data-af="Aksie">Action</span><select id="marketing-admin-action"><option value="consent" data-af="Teken geverifieerde toestemming aan">Record verified consent</option><option value="approve" data-af="Keur konsep goed vir interne gebruik">Approve draft for internal use</option><option value="operator-withdraw" data-af="Trek toestemming in">Withdraw consent</option><option value="operator-delete" data-af="Verwyder bemarkingsrekord">Delete marketing record</option><option value="audit" data-af="Lees ouditgeskiedenis">Read audit history</option></select></label>
+<div id="marketing-admin-review">
+<label><span data-af="Geverifieerde e-posadres">Verified email address</span><input id="marketing-admin-email" type="email" maxlength="254" autocomplete="off"></label>
+<label><span data-af="Interne verwysing sonder persoonlike inligting">Internal reference without personal details</span><input id="marketing-admin-reference" maxlength="80" pattern="[A-Za-z0-9._-]{3,80}"></label>
+<label class="check"><input id="marketing-admin-verified" type="checkbox"><span data-af="Ek het die toestemming, konsep of versoek en stawende bewyse nagegaan.">I verified the consent, draft or request and its supporting evidence.</span></label>
+</div>
+<button type="submit" data-af="Dien operateuraksie in">Submit operator action</button>
+</form><output id="marketing-admin-result" aria-live="polite"></output>
+</details>
 <p data-af="Kontak prime8pixels via die webwerf se WhatsApp-skakel vir privaatheidsnavrae of versoeke oor inligting wat jy gedeel het.">Use the site's WhatsApp contact for privacy enquiries or requests about information you shared.</p>
 </section>
 </div>

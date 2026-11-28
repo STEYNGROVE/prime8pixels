@@ -160,6 +160,7 @@ async function setupPrivacy() {
     if (!response.ok || !(await response.json()).enabled) return;
   } catch { return; }
   form.hidden = false;
+  get('marketing-ops').hidden = false;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const result = get('marketing-result');
@@ -183,3 +184,63 @@ async function setupPrivacy() {
   });
 }
 setupPrivacy();
+
+const admin = get('marketing-admin');
+const adminAction = get('marketing-admin-action');
+adminAction.addEventListener('change', () => {
+  get('marketing-admin-review').hidden = adminAction.value === 'audit';
+});
+get('marketing-ops').addEventListener('toggle', event => {
+  if (!event.currentTarget.open) {
+    admin.reset();
+    get('marketing-admin-review').hidden = false;
+    get('marketing-admin-result').textContent = '';
+  }
+});
+admin.addEventListener('submit', async event => {
+  event.preventDefault();
+  const result = get('marketing-admin-result');
+  result.textContent = '';
+  const token = get('marketing-admin-token').value;
+  get('marketing-admin-token').value = '';
+  const action = adminAction.value;
+  const headers = { Authorization: 'Bearer ' + token };
+  const button = admin.querySelector('button');
+  button.disabled = true;
+  try {
+    const options = { headers };
+    if (action !== 'audit') {
+      options.method = 'POST';
+      headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify({ action, notice: '2026-11-marketing-email-verified-v1',
+        email: get('marketing-admin-email').value, reference: get('marketing-admin-reference').value,
+        verified: get('marketing-admin-verified').checked });
+    }
+    const response = await fetch('/api/marketing', options);
+    if (response.status === 409) {
+      result.textContent = lang('Consent is missing, expired, already recorded or suppressed.', 'Toestemming ontbreek, het verval, is reeds aangeteken of word onderdruk.');
+      return;
+    }
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (data.recoveryCode) {
+      result.textContent = lang('Private recovery code. Share only through the approved private workflow.', 'Private herstelkode. Deel slegs deur die goedgekeurde private werkvloei.') + '\n' + data.recoveryCode;
+    } else if (data.events) {
+      const actions = {
+        consent: lang('Consent', 'Toestemming'), approve: lang('Approved', 'Goedgekeur'),
+        withdraw: lang('Withdrawn', 'Ingetrek'), delete: lang('Deleted', 'Verwyder'),
+      };
+      result.textContent = data.events.map(row => [new Date(row.created_at * 1000).toISOString(), actions[row.action], row.reference].filter(Boolean).join(' · ')).join('\n') ||
+        lang('No audit events for this tenant.', 'Geen ouditgebeure vir hierdie huurder nie.');
+    } else {
+      result.textContent = lang('Recorded. Email delivery remains disabled.', 'Aangeteken. E-posversending bly afgeskakel.');
+    }
+    get('marketing-admin-email').value = '';
+    get('marketing-admin-reference').value = '';
+    get('marketing-admin-verified').checked = false;
+  } catch {
+    result.textContent = lang('Could not complete the operator action. Verify the access code and evidence.', 'Kon nie die operateuraksie voltooi nie. Gaan die toegangskode en bewyse na.');
+  } finally {
+    button.disabled = false;
+  }
+});

@@ -18,7 +18,7 @@ jobs:
           set -eu
           base=https://prime8pixels.pages.dev
           for path in / /studio /af/ /af/studio; do
-            curl --fail --silent --show-error --max-time 12 --dump-header headers.txt "$base$path" -o page.html
+            curl --fail --silent --show-error --max-time 12 --write-out '%{http_code} %{time_starttransfer}s to first byte %{size_download} bytes\n' --dump-header headers.txt "$base$path" -o page.html
             grep -iq 'prime8pixels' page.html
             grep -iq '^content-security-policy:' headers.txt
             grep -iq '^strict-transport-security:' headers.txt
