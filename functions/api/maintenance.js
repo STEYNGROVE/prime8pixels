@@ -1,4 +1,8 @@
 import {
+ reserveScheduledExecution
+} from '../lib/specialist-scheduled-budget.mjs';
+
+import {
  maintainOrchestration
 } from '../lib/orchestration-maintenance.mjs';
 
@@ -57,8 +61,14 @@ export async function onRequestPost({ request, env }) {
     let specialist = null;
     if (env.SPECIALISTS_ENABLED==='true' && env.SPECIALISTS_SCHEDULED==='true') {
       const bucket=Math.floor(now/86400)*86400;
-      const lease=await env.STUDIO_DB.prepare(`INSERT INTO quota VALUES ('specialist-schedule',?,1)
-        ON CONFLICT DO NOTHING RETURNING hits`).bind(bucket).first();
+      const lease=await reserveScheduledExecution(
+        env.STUDIO_DB,
+        now,
+        env.SPECIALIST_EXPANDED_SCHEDULE==='true' &&
+        env.ORCHESTRATION_ENABLED==='true' &&
+        env.ORCHESTRATION_MAINTENANCE_ENABLED==='true' &&
+        env.ORCHESTRATION_PAUSED!=='true'
+      );
       if (lease) {
         try { specialist=(await runSpecialist(env,new URL(request.url).origin)).state; }
         catch { specialist='execution-failed'; }
