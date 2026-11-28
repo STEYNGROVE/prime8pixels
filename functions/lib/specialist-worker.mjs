@@ -74,7 +74,37 @@ export async function runSpecialist(env,origin,tenant=null) {
         WHERE state='running' AND lease_until<=? AND (? IS NULL OR tenant_id=?) ORDER BY lease_until LIMIT 20)`).bind(now,now,tenant,tenant),
     db.prepare(`UPDATE specialist_jobs SET state='running',lease=?,lease_until=?,updated_at=?
       WHERE id=(SELECT id FROM specialist_jobs WHERE state='queued' AND (? IS NULL OR tenant_id=?)
-      AND (? IS NOT NULL OR tenant_id NOT LIKE 'qa-certification-%') ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *`).bind(lease,now+90,now,tenant,tenant,tenant),
+      AND (? IS NOT NULL OR tenant_id NOT LIKE 'qa-certification-%')
+        AND (
+          NOT EXISTS (
+            SELECT 1
+            FROM orchestration_tasks t
+            WHERE t.specialist_job_id=specialist_jobs.id
+          )
+          OR (
+            ?=1
+            AND EXISTS (
+              SELECT 1
+              FROM orchestration_tasks t
+              JOIN orchestration_runs r
+                ON r.id=t.run_id
+                AND r.tenant_id=t.tenant_id
+              WHERE t.specialist_job_id=specialist_jobs.id
+                AND t.tenant_id=specialist_jobs.tenant_id
+                AND t.specialist=specialist_jobs.specialist
+                AND r.workflow_id=specialist_jobs.workflow_id
+                AND t.state='queued'
+                AND r.state IN (
+                  'pending','running','review'
+                )
+            )
+          )
+        )
+        ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *`).bind(
+          lease,now+90,now,tenant,tenant,tenant,
+          env.ORCHESTRATION_ENABLED==='true' &&
+          env.ORCHESTRATION_PAUSED!=='true' ? 1 : 0
+        ),
     db.prepare(`INSERT INTO specialist_events SELECT ?,id,'running','worker',? FROM specialist_jobs WHERE lease=?`)
       .bind(crypto.randomUUID(),now,lease),
   ]);

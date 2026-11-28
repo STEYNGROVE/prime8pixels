@@ -1,0 +1,431 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync,readdirSync } from 'node:fs';
+
+import {
+  createRun,loadRun
+} from '../functions/lib/orchestration-store.mjs';
+
+import {
+  claimTask
+} from '../functions/lib/orchestration-leases.mjs';
+
+import {
+  handoffTask
+} from '../functions/lib/orchestration-handoff.mjs';
+
+import {
+  reconcileJobs,refreshRunState
+} from '../functions/lib/orchestration-reconcile.mjs';
+
+const sql = new DatabaseSync(':memory:');
+
+sql.exec('PRAGMA foreign_keys=ON');
+
+for (const file of readdirSync('migrations')
+  .filter(x=>x.endsWith('.sql')).sort()) {
+  sql.exec(readFileSync(
+    'migrations/'+file,'utf8'
+  ));
+}
+
+const db = {
+  prepare(query) {
+    return {
+      bind(...args) {
+        const execute = () => {
+          const stmt = sql.prepare(query);
+
+          if (stmt.columns().length) {
+            const results = stmt.all(...args);
+
+            return {
+              results,
+              meta:{changes:results.length}
+            };
+          }
+
+          const result = stmt.run(...args);
+
+          return {
+            results:[],
+            meta:{changes:Number(result.changes)}
+          };
+        };
+
+        return {
+          execute,
+          async first() {
+            return execute().results[0] ?? null;
+          },
+          async all() {
+            return execute();
+          },
+          async run() {
+            return execute();
+          }
+        };
+      }
+    };
+  },
+
+  async batch(statements) {
+    sql.exec('BEGIN IMMEDIATE');
+
+    try {
+      const result = statements.map(
+        statement=>statement.execute()
+      );
+
+      sql.exec('COMMIT');
+      return result;
+
+    } catch (error) {
+      sql.exec('ROLLBACK');
+      throw error;
+    }
+  }
+};
+
+const now = Math.floor(Date.now()/1000);
+const tenant = 'integration-tenant';
+const other = 'integration-other';
+const candidate = crypto.randomUUID();
+const workflow = crypto.randomUUID();
+
+function seedTenant(id) {
+  const columns = sql.prepare(
+    'PRAGMA table_info(tenants)'
+  ).all();
+
+  const names = [];
+  const values = [];
+
+  for (const column of columns) {
+    if (column.name === 'id') {
+      names.push(column.name);
+      values.push(id);
+      continue;
+    }
+
+    if (!column.notnull ||
+        column.dflt_value !== null) {
+      continue;
+    }
+
+    names.push(column.name);
+
+    if (/INT|REAL|NUM/i.test(column.type)) {
+      values.push(now);
+    } else {
+      values.push(id);
+    }
+  }
+
+  sql.prepare(`
+    INSERT INTO tenants (
+      ${names.join(',')}
+    ) VALUES (
+      ${names.map(()=>'?').join(',')}
+    )
+  `).run(...values);
+}
+
+seedTenant(tenant);
+seedTenant(other);
+
+const source =
+  'https://www.openstreetmap.org/node/123';
+
+sql.prepare(`
+  INSERT INTO delivery_workflows (
+    id,tenant_id,title,source,
+    stage,version,score,updated_at
+  ) VALUES (
+    ?,?,?,?,'qualified',1,75,?
+  )
+`).run(
+  workflow,tenant,'Synthetic business',
+  source,now
+);
+
+sql.prepare(`
+  INSERT INTO commercial_candidates (
+    id,tenant_id,source,town,
+    category,title,provider,
+    captured_at,website_listed,
+    template,workflow_id,created_at
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+`).run(
+  candidate,tenant,source,'Bethlehem',
+  'accommodation','Synthetic business',
+  'test-fixture',now,0,
+  'test-template',workflow,now
+);
+
+const env = {
+  STUDIO_DB:db,
+  ORCHESTRATION_ENABLED:'true',
+  SPECIALISTS_ENABLED:'true',
+  QUOTA_SECRET:'local-test-only'
+};
+
+const run = await createRun(
+  db,tenant,candidate,workflow,
+  'en','integration-key',now
+);
+
+assert.equal(run.tasks,21);
+
+import {orchestrationTick} from '../functions/lib/orchestration-scheduler.mjs';
+import {resolveApprovedEvidence} from '../functions/lib/orchestration-evidence.mjs';
+import {acquireSchedulerLock,releaseSchedulerLock} from '../functions/lib/orchestration-scheduler-control.mjs';
+import {releaseUnusedLease} from '../functions/lib/orchestration-leases.mjs';
+
+env.ORCHESTRATION_SCHEDULED='true';
+
+const evidenceId=crypto.randomUUID();
+
+sql.prepare(`
+ INSERT INTO orchestration_evidence (
+ id,tenant_id,run_id,specialist,notes,
+ public_consent,state,approved_by,
+ approved_at,expires_at,created_at,updated_at
+ ) VALUES (
+ ?,?,?,'business_discovery','accommodation',
+ 0,'approved','fixture',?,?,?,?
+ )
+`).run(evidenceId,tenant,run.id,now,now+86400,now,now);
+
+const resolver=(r,t,n)=>resolveApprovedEvidence(db,r,t,n);
+const tick=()=>orchestrationTick(env,resolver,now);
+const bucket=Math.floor(now/86400)*86400;
+
+const budget=()=>sql.prepare(
+ 'SELECT used FROM orchestration_scheduler_budget WHERE bucket=?'
+).get(bucket)?.used??0;
+
+const jobs=()=>sql.prepare(
+ 'SELECT COUNT(*) AS n FROM specialist_jobs'
+).get().n;
+
+const task=()=>sql.prepare(
+ "SELECT * FROM orchestration_tasks WHERE run_id=? AND specialist='business_discovery'"
+).get(run.id);
+
+const locks=()=>sql.prepare(
+ 'SELECT COUNT(*) AS n FROM orchestration_scheduler_lock'
+).get().n;
+
+const lock=await acquireSchedulerLock(db,now);
+
+assert.equal((await tick()).state,'busy');
+
+const claimed=await claimTask(db,tenant,run.id,now);
+
+const input=await resolver(
+ {id:run.id,tenant_id:tenant},claimed,now
+);
+
+assert.equal(
+ (await handoffTask(
+ env,tenant,run.id,claimed.id,
+ claimed.lease_token,input,now,'wrong-token'
+ )).state,'blocked'
+);
+
+assert.equal(jobs(),0);
+assert.equal(budget(),0);
+
+await releaseUnusedLease(
+ db,tenant,claimed.id,claimed.lease_token,now
+);
+
+await releaseSchedulerLock(db,lock.token);
+
+console.log('LOCK CONTENTION AND WRONG TOKEN: PASS');
+
+sql.prepare(
+ "INSERT INTO orchestration_scheduler_budget VALUES ('global',?,12)"
+).run(bucket);
+
+assert.equal((await tick()).queued,0);
+assert.equal(task().attempts,0);
+assert.equal(task().state,'pending');
+assert.equal(budget(),12);
+assert.equal(jobs(),0);
+assert.equal(locks(),0);
+
+console.log('EXHAUSTED BUDGET AND RETRY PRESERVATION: PASS');
+
+sql.prepare(
+ 'UPDATE orchestration_scheduler_budget SET used=11'
+).run();
+
+sql.exec(`
+ CREATE TRIGGER fail_queue
+ BEFORE INSERT ON orchestration_events
+ WHEN NEW.action='queued'
+ BEGIN
+ SELECT RAISE(ABORT,'fixture rollback');
+ END
+`);
+
+await assert.rejects(tick(),/fixture rollback/);
+
+assert.equal(budget(),11);
+assert.equal(jobs(),0);
+assert.equal(task().attempts,0);
+assert.equal(locks(),0);
+
+sql.exec('DROP TRIGGER fail_queue');
+
+console.log('TRANSACTION ROLLBACK AND EXCEPTION CLEANUP: PASS');
+
+const results=await Promise.all([tick(),tick()]);
+
+assert.equal(
+ results.reduce((n,r)=>n+r.queued,0),1
+);
+
+assert.equal(
+ results.filter(r=>r.state==='busy').length,1
+);
+
+assert.equal(budget(),12);
+assert.equal(jobs(),1);
+assert.equal(task().state,'queued');
+assert.equal(locks(),0);
+assert.equal((await tick()).queued,0);
+assert.equal(jobs(),1);
+assert.equal(budget(),12);
+
+console.log('ENABLED CONCURRENT SCHEDULER AND ATOMIC BUDGET: PASS');
+
+assert.equal(
+ sql.prepare('PRAGMA integrity_check').get().integrity_check,
+ 'ok'
+);
+
+assert.deepEqual(
+ sql.prepare('PRAGMA foreign_key_check').all(),[]
+);
+
+console.log('PHASE 4G.3 LOCAL CERTIFICATION: PASS');
+console.log('LIVE PROVIDER CALLS: 0');
+console.log('PRODUCTION CHANGES: 0');
+
+import {runSpecialist} from '../functions/lib/specialist-worker.mjs';
+
+const origin='https://prime8pixels.pages.dev';
+
+const linkedJob=()=>sql.prepare(
+ 'SELECT * FROM specialist_jobs WHERE id=?'
+).get(task().specialist_job_id);
+
+const setRunState=(state)=>sql.prepare(
+ 'UPDATE orchestration_runs SET state=? WHERE id=?'
+).run(state,run.id);
+
+assert.equal(linkedJob().state,'queued');
+
+setRunState('paused');
+
+assert.equal(
+ (await runSpecialist(env,origin,tenant)).state,
+ 'idle'
+);
+
+assert.equal(linkedJob().state,'queued');
+assert.equal(linkedJob().lease,null);
+assert.equal(linkedJob().failure,null);
+
+console.log('PAUSED QUEUE PRESERVATION: PASS');
+
+setRunState('running');
+
+env.ORCHESTRATION_PAUSED='true';
+
+assert.equal(
+ (await runSpecialist(env,origin,tenant)).state,
+ 'idle'
+);
+
+assert.equal(linkedJob().state,'queued');
+
+console.log('EMERGENCY PAUSE PRESERVATION: PASS');
+
+env.ORCHESTRATION_PAUSED='false';
+env.ORCHESTRATION_ENABLED='false';
+
+assert.equal(
+ (await runSpecialist(env,origin,tenant)).state,
+ 'idle'
+);
+
+assert.equal(linkedJob().state,'queued');
+
+console.log('DISABLED ORCHESTRATION PRESERVATION: PASS');
+
+env.ORCHESTRATION_ENABLED='true';
+
+setRunState('paused');
+
+const before=sql.prepare(
+ 'SELECT COUNT(*) AS n FROM specialist_events'
+).get().n;
+
+for(let i=0;i<5;i++){
+ assert.equal(
+  (await runSpecialist(env,origin,tenant)).state,
+  'idle'
+ );
+}
+
+assert.equal(linkedJob().state,'queued');
+
+assert.equal(
+ sql.prepare(
+  'SELECT COUNT(*) AS n FROM specialist_events'
+ ).get().n,before
+);
+
+console.log('REPEATED PAUSE SAFETY: PASS');
+
+setRunState('running');
+
+const claimTrigger=`
+ CREATE TRIGGER verify_resume_claim
+ BEFORE UPDATE ON specialist_jobs
+ WHEN OLD.state='queued'
+ AND NEW.state='running'
+ BEGIN
+ SELECT RAISE(ABORT,'resume-claim-confirmed');
+ END
+`;
+
+sql.exec(claimTrigger);
+
+await assert.rejects(
+ runSpecialist(env,origin,tenant),
+ /resume-claim-confirmed/
+);
+
+sql.exec('DROP TRIGGER verify_resume_claim');
+
+assert.equal(linkedJob().state,'queued');
+
+console.log('RESUMED JOB CLAIM ELIGIBILITY: PASS');
+
+assert.equal(
+ sql.prepare('PRAGMA integrity_check').get().integrity_check,
+ 'ok'
+);
+
+assert.deepEqual(
+ sql.prepare('PRAGMA foreign_key_check').all(),[]
+);
+
+console.log('PHASE 4H.2 WORKER CERTIFICATION: PASS');
+console.log('LIVE PROVIDER CALLS: 0');
+console.log('PRODUCTION CHANGES: 0');

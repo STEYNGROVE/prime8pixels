@@ -12,7 +12,7 @@ export async function authorizeSpecialistExecution(
       t.specialist,r.state AS run_state,
       r.workflow_id
     FROM orchestration_tasks t
-    JOIN orchestration_runs r
+    LEFT JOIN orchestration_runs r
       ON r.id=t.run_id
       AND r.tenant_id=t.tenant_id
     WHERE t.specialist_job_id=?
