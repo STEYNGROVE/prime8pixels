@@ -1711,6 +1711,13 @@ get('commercial-workflow').addEventListener('click',()=>{
 
     evidenceInput.value='';
     jobInput.value='';
+    evidenceNotes.value='';
+    evidenceSource.value='';
+    submissionStatus.textContent='';
+    specialistSelect.selectedIndex=0;
+
+    generation++;
+
 
     confirmation.checked=false;
     approvalConfirmed.checked=false;
