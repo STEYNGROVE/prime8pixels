@@ -15,7 +15,7 @@ export function recoveryEnabled(env){
 }
 
 export async function recoverExecution(
- env,tenant,jobId
+ env,tenant,jobId,schedulerToken=null
 ){
 
  const response=(state,reason)=>({
@@ -123,13 +123,27 @@ export async function recoverExecution(
      AND retry_count=?
      AND retry_count<max_retries
 
+     AND (
+      ? IS NULL
+      OR EXISTS (
+       SELECT 1
+       FROM orchestration_scheduler_lock
+
+       WHERE scope='global'
+        AND token=?
+        AND expires_at>unixepoch()
+      )
+     )
+
     RETURNING retry_count
    `).bind(
     jobId,
     tenant,
     run.id,
     task.id,
-    recovery?.retry_count??0
+    recovery?.retry_count??0,
+    schedulerToken,
+    schedulerToken
    )
   );
 
