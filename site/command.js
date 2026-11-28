@@ -972,7 +972,7 @@ get('commercial-workflow').addEventListener('click',()=>{
       ...(inspect?{}:{
        body:JSON.stringify({
         action,
-        id,
+        run:id,
         confirmed:true
        })
       })
