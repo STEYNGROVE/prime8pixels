@@ -74,17 +74,25 @@ export async function onRequestPost({ request, env }) {
     if (!next) return json({ error: 'stage requires valid evidence or an authorized reviewer' },403);
     const version = row.version + 1;
     const final = next.stage === 'delivery-ready';
+    const eventId = crypto.randomUUID();
+    const priorityEvidence = next.stage === 'qualified' ? JSON.parse(next.evidence) : null;
     const results = await db.batch([
       db.prepare(`UPDATE delivery_workflows SET stage=?,version=?,score=COALESCE(?,score),quote=COALESCE(?,quote),
         visible=COALESCE(?,visible),updated_at=?,next_review_at=?,attention_at=NULL
         WHERE id=? AND tenant_id=? AND version=? RETURNING id`).bind(next.stage,version,next.score??null,next.quote??null,
           next.visible??null,now,final?null:now+86400*3,row.id,tenant,row.version),
       db.prepare(`INSERT INTO delivery_events SELECT ?,?,?,?,?,?,? WHERE changes()=1`)
-        .bind(crypto.randomUUID(),row.id,version,next.task,actor.role,next.evidence,now),
+        .bind(eventId,row.id,version,next.task,actor.role,next.evidence,now),
       db.prepare(`INSERT INTO workspace_records (id,tenant_id,kind,title,state,description,customer_visible,updated_at)
         SELECT ?,tenant_id,'milestone',title,'open','Delivery preparation approved. Publishing requires separate authorization.',1,?
         FROM delivery_workflows WHERE changes()=1 AND id=? AND tenant_id=? AND stage='delivery-ready' AND version=?`)
         .bind(row.id,now,row.id,tenant,version),
+      ...(priorityEvidence ? [db.prepare(`INSERT INTO prospects
+        (id,tenant_id,source_url,business_name,evidence,opportunity,created_at,kind,observed_at,confidence)
+        SELECT ?,?,?,?,?,?,?,NULL,?,? WHERE EXISTS (SELECT 1 FROM delivery_events WHERE id=?)
+        ON CONFLICT(tenant_id,source_url) DO NOTHING`).bind(row.id,tenant,row.source,row.title,
+          priorityEvidence.observation,'Qualified in customer delivery workflow.',now,
+          priorityEvidence.date,priorityEvidence.confidence === 'measured' ? 'observed' : priorityEvidence.confidence,eventId)] : []),
     ]);
     return results[0].results.length ? json({ id: row.id, stage: next.stage, version }) : json({ error:'stale workflow' },409);
   } catch {

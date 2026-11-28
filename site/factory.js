@@ -123,10 +123,14 @@ get('factory-restore').addEventListener('click', () => {
 get('factory-source').addEventListener('click', () => {
   if (active) download('index.html', renderWebsite(active, { af }), 'text/html;charset=utf-8');
 });
-get('factory-quote').addEventListener('click', () => {
+get('factory-quote').addEventListener('click', async () => {
   if (!active) return;
   try {
     const project = JSON.parse(sessionStorage.getItem('prime8pixels-delivery-draft') || '{}');
+    const source = renderWebsite(active, { af });
+    const buffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+    const sourceHash = Array.from(new Uint8Array(buffer), byte=>byte.toString(16).padStart(2,'0')).join('');
+    sessionStorage.setItem('prime8pixels-delivery-artifact', sourceHash);
     sessionStorage.setItem('prime8pixels-delivery-draft', JSON.stringify({ ...project, title: active.business }));
     sessionStorage.setItem('prime8pixels-concept', [active.business, active.headline, active.summary, active.items].filter(Boolean).join('\n'));
   } catch {

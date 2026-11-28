@@ -281,7 +281,7 @@ await advance(operator,{evidence:'Synthetic source verification',observedAt:'202
 await advance(operator,{evidence:'Synthetic source verification',observedAt:date,confidence:'observed'},200,'verified');
 await advance(secondOperator,{evidence:'Synthetic cross tenant review'},404);
 await advance(operator,{evidence:'Synthetic audit indicator',observedAt:date,confidence:'measured',serviceFit:true},200,'qualified');
-await advance(operator,{evidence:'Checked mobile and desktop exports'},200,'designed');
+await advance(operator,{evidence:'Checked mobile and desktop exports',sourceHash:'a'.repeat(64)},200,'designed');
 await advance(operator,{evidence:'Approved pricing table',plan:1,extras:['shop','shop']},403);
 await advance(operator,{evidence:'Reviewed ready quotation',plan:1,extras:['shop']},200,'quoted');
 const quotedCustomer = (await (await listDelivery(secondCustomer)).json()).workflows[0];
@@ -294,6 +294,8 @@ await advance(operator,{evidence:'Synthetic requirements agreed'},200,'onboarded
 await advance(operator,{evidence:'Synthetic delivery package reviewed'},200,'delivery-ready');
 const complete=(await (await listDelivery(operator)).json());
 assert.equal(complete.events.length,8);
+assert.equal(JSON.parse(complete.events.find(event=>event.task==='review-design').evidence).artifactSha256,'a'.repeat(64));
+assert.equal(sql.prepare("SELECT COUNT(*) n FROM prospects WHERE id=?").get(entry.id).n,1);
 assert.equal(complete.workflows[0].score,100);
 assert.equal(sql.prepare("SELECT COUNT(*) n FROM workspace_records WHERE kind='milestone' AND id=?").get(entry.id).n,1);
 sql.prepare('DELETE FROM credentials WHERE token_sha256=?').run(await digest(secondCustomer));

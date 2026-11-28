@@ -43,6 +43,10 @@ export function prepareStep(row, data, role, now) {
     }
     return result;
   }
+  if (step.task === 'review-design' && data.sourceHash !== undefined && data.sourceHash !== null && data.sourceHash !== '') {
+    if (typeof data.sourceHash !== 'string' || !/^[0-9a-f]{64}$/.test(data.sourceHash)) return null;
+    return { ...step, evidence: JSON.stringify({ observation: evidence, artifactSha256: data.sourceHash }) };
+  }
   if (step.task === 'prepare-quote') {
     const quote = calculateQuote(data.plan, data.extras);
     return quote && { ...step, evidence, quote: JSON.stringify(quote), visible: 1 };

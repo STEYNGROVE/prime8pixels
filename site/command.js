@@ -276,6 +276,9 @@ async function submitDelivery(form, payload) {
       form.reset();
       try { sessionStorage.removeItem('prime8pixels-delivery-draft'); } catch {}
     }
+    if (result.stage==='designed') {
+      try { sessionStorage.removeItem('prime8pixels-delivery-artifact'); } catch {}
+    }
     if (result.stage==='quoted') {
       try { sessionStorage.removeItem('prime8pixels-delivery-quote'); } catch {}
     }
@@ -295,7 +298,11 @@ advanceDelivery.addEventListener('submit',event=>{
   const item = selectedWorkflow();
   if (!item) return;
   const data = new FormData(advanceDelivery);
+  let sourceHash;
+  if (item.stage==='qualified') {
+    try { sourceHash = sessionStorage.getItem('prime8pixels-delivery-artifact'); } catch {}
+  }
   submitDelivery(advanceDelivery,{action:'advance',id:item.id,version:item.version,confirmed:data.has('confirm'),
     evidence:data.get('evidence'),observedAt:data.get('date'),confidence:data.get('confidence'),
-    serviceFit:data.has('fit'),plan:Number(data.get('plan')),extras:data.getAll('extras')});
+    serviceFit:data.has('fit'),sourceHash,plan:Number(data.get('plan')),extras:data.getAll('extras')});
 });
