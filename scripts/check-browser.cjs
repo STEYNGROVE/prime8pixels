@@ -77,7 +77,13 @@ async function verify() {
     assert.equal(await page.locator('#updates').isVisible(), false);
     await page.locator('#industry').selectOption('salon');
     await page.locator('#preview-cta').click();
-    assert.match(await page.locator('#preview-status').textContent(), /booking/);
+    await page.locator('#demo-steps button').first().click();
+    assert.match(await page.locator('#preview-status').textContent(), /Morning appointment/);
+    await page.locator('#industry').selectOption('retail');
+    await page.locator('#preview-cta').click();
+    assert.match(await page.locator('#preview-status').textContent(), /quantity: 1/);
+    await page.locator('#demo-steps button').click();
+    assert.match(await page.locator('#preview-status').textContent(), /quantity: 0/);
     await page.locator('#concept-title').fill('<b>New concept</b>');
     assert.equal(await page.locator('#preview-title').textContent(), '<b>New concept</b>');
     assert.equal(await page.locator('#preview-title b').count(), 0);

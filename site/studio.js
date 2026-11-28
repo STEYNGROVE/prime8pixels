@@ -11,12 +11,12 @@ const presets = {
   hospitality: ['Mountain House', 'Take the scenic route', 'Explore a weekend stay and check sample availability.', 'Check sample dates',
     'Neem die mooi roete', 'Verken ’n naweekverblyf en kyk na voorbeelddatums.', 'Bekyk voorbeelddatums'],
 };
-const actions = {
-  service: ['Demo: your estimate request would go to the project desk.', 'Demo: jou versoek sou na die projekspan gaan.'],
-  salon: ['Demo: the next step would show booking times.', 'Demo: die volgende stap sou beskikbare tye wys.'],
-  retail: ['Demo: one sample item would be added to the cart.', 'Demo: een voorbeelditem sou by die mandjie gevoeg word.'],
-  hospitality: ['Demo: the next step would show available rooms and dates.', 'Demo: die volgende stap sou beskikbare kamers en datums wys.'],
+const demoOptions = {
+  salon: [['Morning appointment', 'Oggendafspraak'], ['Afternoon appointment', 'Middagafspraak']],
+  hospitality: [['Friday night', 'Vrydagaand'], ['Saturday night', 'Saterdagaand']],
+  service: [['New website', 'Nuwe webwerf'], ['Website refresh', 'Webwerfvernuwing']],
 };
+let cartCount = 0;
 const conceptFields = ['name', 'title', 'copy', 'cta'];
 const conceptValues = () => conceptFields.map(key => byId('concept-' + key).value.trim());
 function renderConcept() {
@@ -26,6 +26,9 @@ function renderConcept() {
   byId('preview-copy').textContent = copy;
   byId('preview-cta').textContent = cta || message('Preview action', 'Voorbeeldaksie');
   byId('preview-status').textContent = '';
+  byId('demo-steps').replaceChildren();
+  byId('demo-steps').hidden = true;
+  cartCount = 0;
 }
 function setPreset() {
   const [name, title, copy, cta, afTitle, afCopy, afCta] = presets[byId('industry').value];
@@ -45,7 +48,43 @@ const conceptText = () => conceptValues().join('\n');
 byId('industry').addEventListener('change', setPreset);
 conceptFields.forEach(key => byId('concept-' + key).addEventListener('input', renderConcept));
 byId('preview-cta').addEventListener('click', () => {
-  byId('preview-status').textContent = message(...actions[byId('industry').value]);
+  const industry = byId('industry').value;
+  const status = byId('preview-status');
+  const steps = byId('demo-steps');
+  steps.hidden = false;
+  if (industry === 'retail') {
+    const showCart = () => {
+      status.textContent = message('Demo cart quantity: ', 'Demo-mandjiehoeveelheid: ') + cartCount;
+    };
+    if (!steps.childElementCount) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = message('Remove one', 'Verwyder een');
+      remove.addEventListener('click', () => {
+        cartCount = Math.max(0, cartCount - 1);
+        showCart();
+      });
+      steps.append(remove);
+    }
+    cartCount++;
+    showCart();
+    return;
+  }
+  if (steps.childElementCount) {
+    steps.firstElementChild.focus();
+    return;
+  }
+  for (const option of demoOptions[industry]) {
+    const choice = document.createElement('button');
+    choice.type = 'button';
+    choice.textContent = message(...option);
+    choice.addEventListener('click', () => {
+      status.textContent = message('Demo selection: ', 'Demokeuse: ') + message(...option);
+    });
+    steps.append(choice);
+  }
+  status.textContent = message('Choose an option in this demo.', 'Kies ’n opsie in hierdie demonstrasie.');
+  steps.firstElementChild.focus();
 });
 byId('concept-download').addEventListener('click', () => saveText('prime8pixels-concept.txt', conceptText()));
 byId('concept-quote').addEventListener('click', () => {
@@ -135,13 +174,17 @@ const translations = [...document.querySelectorAll('[data-af]')].map(node => [no
 const mascot = document.querySelector('.mascot');
 const mascotAlt = mascot.alt;
 byId('language').addEventListener('click', event => {
+  const preset = presets[byId('industry').value];
+  const prior = af ? [preset[0], ...preset.slice(4)] : preset.slice(0, 4);
+  const isPreset = conceptValues().every((value, index) => value === prior[index]);
   af = !af;
   document.documentElement.lang = af ? 'af-ZA' : 'en-ZA';
   event.currentTarget.textContent = af ? 'English' : 'Afrikaans';
   event.currentTarget.lang = af ? 'en' : 'af';
   translations.forEach(([node, en]) => { node.textContent = message(en, node.dataset.af); });
   mascot.alt = message(mascotAlt, mascot.dataset.afAlt);
-  renderConcept();
+  if (isPreset) setPreset();
+  else renderConcept();
   updatePalette();
   updateGrowth();
   if (byId('findings').children.length) diagnose();
@@ -151,6 +194,29 @@ setPreset();
 updatePalette();
 updateGrowth();
 
+function bindLocalSpeech(button, getText) {
+  if (!('speechSynthesis' in window)) return;
+  function voice() {
+    return speechSynthesis.getVoices().find(item => item.localService &&
+      item.lang.toLowerCase().startsWith(af ? 'af' : 'en'));
+  }
+  const update = () => { button.hidden = !voice(); };
+  speechSynthesis.addEventListener('voiceschanged', update);
+  byId('language').addEventListener('click', update);
+  update();
+  button.addEventListener('click', () => {
+    const text = getText().trim();
+    const selectedVoice = voice();
+    if (!text || !selectedVoice) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = document.documentElement.lang;
+    utterance.voice = selectedVoice;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+  });
+}
+bindLocalSpeech(byId('concept-speak'), conceptText);
+
 async function setupPrime() {
   try {
     const response = await fetch('./api/prime');
@@ -159,17 +225,7 @@ async function setupPrime() {
     return;
   }
   byId('prime').hidden = false;
-  const speak = byId('prime-speak');
-  speak.hidden = !('speechSynthesis' in window);
-  speak.addEventListener('click', () => {
-    const utterance = new SpeechSynthesisUtterance(byId('prime-result').textContent);
-    utterance.lang = document.documentElement.lang;
-    const voice = speechSynthesis.getVoices().find(item => item.localService && item.lang.toLowerCase().startsWith(af ? 'af' : 'en'));
-    if (!voice) return;
-    utterance.voice = voice;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utterance);
-  });
+  bindLocalSpeech(byId('prime-speak'), () => byId('prime-result').textContent);
   byId('prime-form').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.currentTarget.querySelector('[type=submit]');
