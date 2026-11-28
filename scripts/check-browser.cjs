@@ -330,6 +330,47 @@ async function verify() {
     const [plan]=await Promise.all([toolsPage.waitForEvent('download'),toolsPage.locator('#automation-export').click()]);
     assert.match(await text(await plan.createReadStream()),/Simulation review plan/);
     console.log('Nine bilingual module destinations, industry transfer, all social formats and bounded exports passed');
+    const queuePage=await browser.newPage();
+    let jobs=[];
+    await queuePage.route('**/api/workspace',route=>route.fulfill({json:{
+      role:'operator',records:[],events:[],totals:{},prospects:0,projects:0,conversion:[],workflow:[],providers:[],snapshots:[],usage:[],
+    }}));
+    await queuePage.route('**/api/delivery',route=>route.fulfill({json:{role:'operator',workflows:[],events:[]}}));
+    await queuePage.route('**/api/specialists',route=>{
+      if (route.request().method()==='GET') return route.fulfill({json:{
+        specialists:{brand_development:{module:'social',mode:'groq'}},jobs,events:[],
+      }});
+      const data=route.request().postDataJSON();
+      if (data.action==='queue') {
+        assert.equal(data.publicConsent,true);
+        jobs=[{id:'fixture-'+jobs.length,specialist:'brand_development',state:'queued'},...jobs];
+        return route.fulfill({json:{id:jobs[0].id,state:'queued'},status:201});
+      }
+      const job=data.action==='run'?jobs.find(row=>row.state==='queued'):jobs.find(row=>row.id===data.id);
+      job.state={run:'review',accept:'accepted',cancel:'cancelled'}[data.action];
+      if (data.action==='run') job.result=JSON.stringify({type:'groq-draft',draft:{headline:'UI contract fixture'}});
+      return route.fulfill({json:{id:job.id,state:job.state}});
+    });
+    await queuePage.goto(new URL('/command?module=social#specialists',base).href);
+    await queuePage.locator('#workspace-token').fill('a'.repeat(64));
+    await queuePage.locator('#workspace-auth button[type=submit]').click();
+    await queuePage.locator('#specialists').waitFor();
+    const queueDraft=async ()=>{
+      await queuePage.locator('#specialist-form [name=notes]').fill('Public browser fixture for a workshop');
+      await queuePage.locator('#specialist-form [name=consent]').check();
+      await queuePage.locator('#specialist-form button[type=submit]').click();
+    };
+    await queueDraft();
+    await queuePage.locator('#specialist-cancel').waitFor();
+    await queuePage.locator('#specialist-run').click();
+    await queuePage.locator('#specialist-accept').waitFor();
+    await queuePage.locator('#specialist-accept').click();
+    await queuePage.waitForFunction(()=>document.querySelector('#specialist-status').textContent==='Accepted');
+    await queuePage.locator('#specialist-refresh').click();
+    await queueDraft();
+    await queuePage.locator('#specialist-cancel').click();
+    await queuePage.waitForFunction(()=>document.querySelector('#specialist-status').textContent==='Cancelled');
+    console.log('Specialist Command Centre queue, run, refresh, review and cancel controls passed');
     assert.deepEqual(errors, []);
     console.log('Browser layout and mascot checks passed at six viewport widths');
   } finally {

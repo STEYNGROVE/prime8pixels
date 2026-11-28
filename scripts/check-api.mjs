@@ -393,3 +393,59 @@ assert.ok(aRecords.records.some(row=>row.title===draftTicket.title));
 const bRecords=await (await workspace.onRequestGet({env:supportEnv,request:makeRequest('workspace',{token:operator})})).json();
 assert.ok(!bRecords.records.some(row=>row.title===draftTicket.title));
 console.log('Specialist queue, lease recovery, outbound boundaries, tenant guards and customer support passed');
+
+const originalRunnerFetch=globalThis.fetch;
+try {
+  globalThis.fetch=async (url,options)=>{
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(JSON.parse(options.body).response_format.type,'json_object');
+    return Response.json({choices:[{message:{content:JSON.stringify({
+      headline:'Specialist contract fixture',draft:'Operator review is required.',recommendations:[],assumptions:[],
+    })}}]});
+  };
+  const drafts=Object.entries(specialists).filter(([,plan])=>plan[1]==='groq');
+  for (let offset=0; offset<drafts.length; offset+=4) {
+    const tenant='specialist-contract-'+offset;
+    const token=(6+offset/4).toString(16).repeat(64);
+    sql.prepare('INSERT INTO tenants VALUES (?,?)').run(tenant,'Specialist contract');
+    insert.run(await digest(token),tenant,'operator',now+60);
+    for (const [specialist] of drafts.slice(offset,offset+4)) {
+      const response=await specialistPost({action:'queue',specialist,language:'af',
+        notes:'Provide an internal review draft for a fictional workshop.',
+        publicConsent:true,...(specialist==='competitor_research'?{source:origin+'/regions'}:{})},token);
+      assert.equal(response.status,201,specialist);
+      const {id}=await response.json();
+      const run=await (await specialistPost({action:'run'},token)).json();
+      assert.equal(run.state,'review',specialist);
+      assert.equal(JSON.parse(sql.prepare('SELECT result FROM specialist_jobs WHERE id=?').get(id).result).type,'groq-draft',specialist);
+    }
+  }
+  globalThis.fetch=async url=>{
+    assert.equal(url,origin+'/factory');
+    return new Response('Authorized test fixture',{headers:{'content-type':'text/plain','content-security-policy':"default-src 'self'"}});
+  };
+  // No rewrite is performed for the non-HTML fixture. Workers supply the native implementation.
+  globalThis.HTMLRewriter=class {};
+  const auditToken='b'.repeat(64);
+  sql.exec("INSERT INTO tenants VALUES ('specialist-audit-contract','Audit contract')");
+  insert.run(await digest(auditToken),'specialist-audit-contract','operator',now+60);
+  for (const [specialist] of Object.entries(specialists).filter(([,plan])=>plan[1]==='audit')) {
+    const queued=await specialistPost({action:'queue',specialist,language:'en',source:origin+'/factory'},auditToken);
+    assert.equal(queued.status,201,specialist);
+    const {id}=await queued.json();
+    assert.equal((await (await specialistPost({action:'run'},auditToken)).json()).state,'review',specialist);
+    assert.equal(JSON.parse(sql.prepare('SELECT result FROM specialist_jobs WHERE id=?').get(id).result).type,'measurement');
+  }
+  for (const [specialist,kind] of [['lead_verification','operator-evidence'],['business_discovery','source-snapshot']]) {
+    const queued=await specialistPost({action:'queue',specialist,language:'en',
+      ...(specialist==='lead_verification'?{workflow:entry.id}:{notes:'food'})});
+    assert.equal(queued.status,201,specialist);
+    const {id}=await queued.json();
+    assert.equal((await (await specialistPost({action:'run'})).json()).state,'review',specialist);
+    assert.equal(JSON.parse(sql.prepare('SELECT result FROM specialist_jobs WHERE id=?').get(id).result).type,kind,specialist);
+  }
+  console.log('All 21 specialist job contracts exercised with fixtures; live Groq and measurement evidence is recorded separately');
+} finally {
+  delete globalThis.HTMLRewriter;
+  globalThis.fetch=originalRunnerFetch;
+}

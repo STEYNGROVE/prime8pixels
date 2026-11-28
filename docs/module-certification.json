@@ -70,9 +70,33 @@
   "specialists": {
     "queue": "https://prime8pixels.pages.dev/command#specialists",
     "execution": "Independent persisted jobs with bounded measurements, evidence lookups or Groq drafts. Acceptance is internal only.",
-    "verification": "Lifecycle tested with live isolated data and automated fixtures; no blanket live certification of every supported role.",
+    "verification": "All 21 job contracts exercised with fixtures. A Groq-brand job was independently queued, run and accepted on production. A diagnostic run and tenant support isolation passed on isolated D1. No blanket live certification of all roles.",
     "publication": false,
     "externalMessaging": false,
     "financialTransactions": false
+  },
+  "verification": {
+    "releaseApplication": "https://prime8pixels.pages.dev/modules",
+    "browserEvidence": "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46167678105",
+    "providerEvidence": "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46167842508",
+    "operationsEvidence": "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46167847264",
+    "productionQueueFixture": {
+      "role": "brand_development",
+      "provider": "Groq",
+      "totalTokens": 698,
+      "states": [
+        "queued",
+        "running",
+        "review",
+        "accepted"
+      ],
+      "fixtureRetained": false
+    },
+    "isolatedD1": [
+      "owned-site diagnostic job measured HTTP 200",
+      "operator-only job acceptance",
+      "customer support creation",
+      "cross-tenant support visibility denied"
+    ]
   }
 }

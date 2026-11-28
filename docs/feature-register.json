@@ -450,5 +450,14 @@
         "edgeFallbackVerified": true
       }
     }
+  },
+  "moduleCertification": "docs/module-certification.json",
+  "specialistRuntime": {
+    "url": "https://prime8pixels.pages.dev/command#specialists",
+    "registeredJobTypes": 21,
+    "scope": "Bounded independently queued jobs with per-role prerequisites, durable state and internal acceptance. Earlier independentAgent flags continue to refer to autonomous roles with external powers.",
+    "evidence": [
+      "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46167678105"
+    ]
   }
 }
