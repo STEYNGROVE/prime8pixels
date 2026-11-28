@@ -137,11 +137,11 @@ async function auditPageSpeed(url, key) {
   endpoint.searchParams.set('strategy', 'mobile');
   for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) endpoint.searchParams.append('category', category);
   const response = await fetch(endpoint.href, {
-    redirect: 'manual', signal: AbortSignal.timeout(24000),
+    redirect: 'manual', signal: AbortSignal.timeout(44000),
   });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(response.status === 429 ? 'quota' : 'provider');
+    throw Object.assign(new Error(response.status === 429 ? 'quota' : 'provider'), { providerStatus: response.status });
   }
   const data = JSON.parse((await readBounded(response, 3 * 1024 * 1024)).source).lighthouseResult;
   const destination = publicUrl(data?.finalDisplayedUrl || data?.finalUrl);
@@ -175,7 +175,17 @@ export async function onRequestPost({ request, env }) {
     if (!lab) return json(await auditOwn(url));
     if (!await takeQuota(env.STUDIO_DB, 'pagespeed', Math.floor(Date.now()/1000), 20, 86400,
       request.headers.get('CF-Connecting-IP'), env.QUOTA_SECRET, 3)) return json({ error:'quota' },429);
-    return json(await auditPageSpeed(url,env.PAGESPEED_API_KEY));
+    try {
+      return json(await auditPageSpeed(url,env.PAGESPEED_API_KEY));
+    } catch (error) {
+      const reason = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' :
+        ['quota','provider','redirect denied','missing categories'].includes(error.message) ? error.message : 'unavailable';
+      const failure = { reason, ...(Number.isInteger(error.providerStatus) ? { providerStatus:error.providerStatus } : {}) };
+      if (owned && reason !== 'quota') {
+        try { return json({ ...await auditOwn(url), labFailure:failure }); } catch {}
+      }
+      return json({ error:'lab unavailable', ...failure }, reason==='quota'?429:502);
+    }
   } catch (error) {
     return json({ error: error.message === 'quota' ? 'quota' : 'unavailable' }, error.message === 'quota' ? 429 : 502);
   }

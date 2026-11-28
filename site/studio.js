@@ -397,6 +397,9 @@ function renderAudit(report) {
   const yn = value => value ? message('present', 'teenwoordig') : message('absent', 'afwesig');
   const lines = [report.url];
   if (report.source === 'edge') {
+    if (report.labFailure) lines.push(message(
+      'PageSpeed did not return a measured lab report. The results below are direct edge measurements.',
+      'PageSpeed het geen gemete laboratoriumverslag teruggestuur nie. Die uitslae hieronder is direkte randmetings.'));
     lines.push(
       message('HTTP status: ', 'HTTP-status: ') + report.status,
       message('Edge request to response headers: ', 'Randversoek tot antwoordkoppe: ') + report.headerMs + ' ms',
