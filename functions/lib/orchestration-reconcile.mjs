@@ -205,13 +205,21 @@ export async function refreshRunState(
   return db.prepare(`
     UPDATE orchestration_runs AS r
     SET state=CASE
-      WHEN (
-        SELECT COUNT(*)
-        FROM orchestration_tasks t
-        WHERE t.run_id=r.id
-          AND t.tenant_id=r.tenant_id
-          AND t.state='accepted'
-      )=21 THEN 'completed'
+      WHEN EXISTS (
+ SELECT 1
+ FROM orchestration_completion_candidates c
+ WHERE c.run_id=r.id
+ AND c.tenant_id=r.tenant_id
+)
+AND (
+ SELECT COUNT(DISTINCT d.specialist)
+ FROM orchestration_authorized_dependencies d
+ WHERE d.run_id=r.id
+ AND d.tenant_id=r.tenant_id
+ AND d.approved_at<=unixepoch()
+ AND d.approved_at>=unixepoch()-604800
+ AND d.expires_at>unixepoch()
+)=21 THEN 'completed'
 
       WHEN EXISTS (
         SELECT 1 FROM orchestration_tasks t
