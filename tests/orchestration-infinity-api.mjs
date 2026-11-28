@@ -327,3 +327,147 @@ console.log('READ-ONLY BOUNDARIES: PASS');
 console.log('PRIVATE CACHE POLICY: PASS');
 console.log('INFINITY API: PASS');
 console.log('LIVE PROVIDER CALLS: 0');
+
+const isolationTenant='infinity-isolation-fixture';
+
+const tenantColumns=sql.prepare(
+ 'PRAGMA table_info(tenants)'
+).all();
+
+const requiredColumns=tenantColumns.filter(
+ column=>column.name==='id' ||
+ (column.notnull && column.dflt_value===null)
+);
+
+const columnNames=requiredColumns.map(
+ column=>column.name
+);
+
+const tenantValues=requiredColumns.map(
+ column=>column.name==='id'
+  ?isolationTenant
+  :column.type.toUpperCase().includes('INT')
+   ?infinityNow
+   :isolationTenant
+);
+
+sql.prepare(
+ 'INSERT INTO tenants ('+
+ columnNames.join(',')+
+ ') VALUES ('+
+ columnNames.map(()=>'?').join(',')+
+ ')'
+).run(...tenantValues);
+
+const isolationToken='9'.repeat(64);
+
+sql.prepare(`
+ INSERT INTO credentials (
+  token_sha256,tenant_id,role,expires_at
+ )
+ VALUES (?,?,'operator',?)
+`).run(
+ await infinityDigest(isolationToken),
+ isolationTenant,
+ infinityNow+3600
+);
+
+const isolatedResponse=await call(
+ isolationToken
+);
+
+assert.equal(isolatedResponse.status,200);
+
+const isolated=await isolatedResponse.json();
+
+for(const field of [
+ 'opportunities',
+ 'research',
+ 'workforce',
+ 'runs',
+ 'tasks',
+ 'commercial',
+ 'drafts',
+ 'approvals',
+ 'recovery'
+]){
+
+ assert.deepEqual(isolated[field],[]);
+
+}
+
+assert.equal(
+ isolated.capacity.tenantTaskCount,0
+);
+
+assert.equal(
+ isolated.capacity.tenantJobCount,0
+);
+
+const ownerResponse=await call(
+ infinityToken
+);
+
+const owner=await ownerResponse.json();
+
+assert.equal(
+ owner.capacity.tenantTaskCount,21
+);
+
+assert.equal(
+ owner.capacity.tenantPendingTasks,21
+);
+
+assert.equal(
+ owner.capacity.recoveryDailyLimit,6
+);
+
+assert.equal(
+ owner.capacity.scheduledAllocationDailyLimit,
+ 12
+);
+
+const expandedResponse=await call(
+ infinityToken,
+ {
+  ...infinityEnv,
+  SPECIALIST_EXPANDED_SCHEDULE:'true',
+  ORCHESTRATION_ENABLED:'true',
+  ORCHESTRATION_MAINTENANCE_ENABLED:'true',
+  ORCHESTRATION_PAUSED:'false'
+ }
+);
+
+const expanded=await expandedResponse.json();
+
+assert.equal(
+ expanded.capacity.scheduledExecutionDailyLimit,
+ 12
+);
+
+console.log('CROSS-TENANT ISOLATION: PASS');
+console.log('TENANT WORKLOAD REPORTING: PASS');
+console.log('GLOBAL CAPACITY REPORTING: PASS');
+
+sql.prepare(`
+ DELETE FROM credentials
+ WHERE token_sha256=?
+`).run(
+ await infinityDigest(isolationToken)
+);
+
+assert.equal(
+ (await call(isolationToken)).status,
+ 401
+);
+
+console.log('CREDENTIAL REVOCATION: PASS');
+
+assert.equal(
+ sql.prepare(
+  'PRAGMA integrity_check'
+ ).get().integrity_check,
+ 'ok'
+);
+
+console.log('DATABASE INTEGRITY: PASS');

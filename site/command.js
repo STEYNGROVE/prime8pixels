@@ -773,6 +773,66 @@ get('commercial-workflow').addEventListener('click',()=>{
 
   content.append(controls);
 
+  const capacity=document.createElement(
+   'section'
+  );
+
+  capacity.append(
+   element('h3',language(
+    'Operational capacity',
+    'Operasionele kapasiteit'
+   ))
+  );
+
+  const capacityLabels=[
+
+   ['scheduledExecutionDailyLimit',
+    'Scheduled execution limit per day',
+    'Geskeduleerde uitvoerlimiet per dag'],
+
+   ['scheduledAllocationDailyLimit',
+    'Allocation limit per day',
+    'Toewysingslimiet per dag'],
+
+   ['recoveryDailyLimit',
+    'Recovery limit per day',
+    'Herstellimiet per dag'],
+
+   ['tenantTaskCount',
+    'Account tasks',
+    'Rekeningtake'],
+
+   ['tenantJobCount',
+    'Account specialist jobs',
+    'Rekeningspesialiswerk'],
+
+   ['tenantPendingTasks',
+    'Pending account tasks',
+    'Hangende rekeningtake']
+
+  ];
+
+  for(const [key,en,afrikaans] of capacityLabels){
+
+   capacity.append(
+    element('p',
+     language(en,afrikaans)+': '+
+     String(report.capacity?.[key]??'—')
+    )
+   );
+
+  }
+
+  capacity.append(
+   element('p',language(
+    'Daily limits are configured global ceilings, not remaining quotas or guaranteed throughput.',
+    'Daaglikse limiete is globale maksimums, nie oorblywende kwotas of gewaarborgde deurset nie.'
+   ))
+  );
+
+  content.append(capacity);
+
+
   content.append(
    element('p',language(
     'Outbound messaging, financial transactions and automatic publishing are disabled in this interface.',

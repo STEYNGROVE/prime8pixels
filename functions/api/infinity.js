@@ -149,6 +149,37 @@ export async function onRequestGet({
    approvals,
    recovery,
 
+   capacity:{
+
+    scheduledExecutionDailyLimit:
+     env.SPECIALIST_EXPANDED_SCHEDULE==='true' &&
+     env.ORCHESTRATION_ENABLED==='true' &&
+     env.ORCHESTRATION_MAINTENANCE_ENABLED==='true' &&
+     env.ORCHESTRATION_PAUSED!=='true'
+      ?12:1,
+
+    scheduledAllocationDailyLimit:12,
+
+    recoveryDailyLimit:6,
+
+    scope:'global-configured-limits',
+
+    tenantTaskCount:tasks.reduce(
+     (sum,row)=>sum+Number(row.count),0
+    ),
+
+    tenantJobCount:workforce.reduce(
+     (sum,row)=>sum+Number(row.count),0
+    ),
+
+    tenantPendingTasks:tasks
+     .filter(row=>row.state==='pending')
+     .reduce(
+      (sum,row)=>sum+Number(row.count),0
+     )
+
+   },
+
    controls:{
 
     orchestration:
