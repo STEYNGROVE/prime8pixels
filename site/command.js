@@ -1052,6 +1052,251 @@ get('commercial-workflow').addEventListener('click',()=>{
 
   content.append(operations);
 
+  const approval=document.createElement('section');
+
+  approval.append(
+   element('h3',language(
+    'Specialist approval centre',
+    'Spesialisgoedkeuringsentrum'
+   ))
+  );
+
+  function approvalInput(label,type='text'){
+
+   const wrapper=document.createElement('label');
+
+   const input=document.createElement('input');
+
+   input.type=type;
+   input.autocomplete='off';
+
+   wrapper.append(
+    element('span',label),
+    input
+   );
+
+   approval.append(wrapper);
+
+   return input;
+
+  }
+
+  const runInput=approvalInput(
+   language('Workflow UUID','Werkvloei UUID')
+  );
+
+  const evidenceInput=approvalInput(
+   language('Evidence UUID','Bewys UUID')
+  );
+
+  const jobInput=approvalInput(
+   language('Specialist job UUID','Spesialistaak UUID')
+  );
+
+  const approvalToken=approvalInput(
+   language('Operator code','Operateurskode'),
+   'password'
+  );
+
+  approvalToken.maxLength=64;
+
+  const approvalConfirmed=approvalInput(
+   language(
+    'I explicitly authorize the selected action',
+    'Ek magtig die gekose aksie uitdruklik'
+   ),
+   'checkbox'
+  );
+
+  const reconfirmed=approvalInput(
+   language(
+    'I have reviewed and reconfirmed the evidence',
+    'Ek het die bewyse hersien en herbevestig'
+   ),
+   'checkbox'
+  );
+
+  const publicConsent=approvalInput(
+   language(
+    'I authorize eligible public information for AI processing',
+    'Ek magtig geskikte openbare inligting vir KI-verwerking'
+   ),
+   'checkbox'
+  );
+
+  const approvalResult=document.createElement('pre');
+
+  approvalResult.setAttribute(
+   'aria-live','polite'
+  );
+
+  let approvalBusy=false;
+
+  const validUUID=value=>
+   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
+
+  async function approvalAction(action){
+
+   if(approvalBusy)return;
+
+   const token=approvalToken.value.trim();
+   const run=runInput.value.trim();
+   const evidence=evidenceInput.value.trim();
+   const id=jobInput.value.trim();
+
+   const confirmed=approvalConfirmed.checked;
+   const evidenceReconfirmed=reconfirmed.checked;
+   const consent=publicConsent.checked;
+
+   approvalToken.value='';
+   approvalConfirmed.checked=false;
+   reconfirmed.checked=false;
+   publicConsent.checked=false;
+
+   approvalResult.textContent='';
+
+   const specialist=action==='accept';
+
+   if(
+    !/^[a-f0-9]{64}$/.test(token) ||
+    !confirmed ||
+    (specialist
+     ?!validUUID(id)
+     :!validUUID(run)||!validUUID(evidence))
+   ){
+
+    approvalResult.textContent=language(
+     'Valid identifiers, operator code and confirmation required.',
+     'Geldige identifiseerders, operateurskode en bevestiging vereis.'
+    );
+
+    return;
+
+   }
+
+   if(
+    action==='renew-evidence' &&
+    !evidenceReconfirmed
+   ){
+
+    approvalResult.textContent=language(
+     'Evidence must be reviewed again before renewal.',
+     'Bewyse moet voor hernuwing weer hersien word.'
+    );
+
+    return;
+
+   }
+
+   const body=specialist
+    ?{
+      action:'accept',
+      id,
+      confirmed:true
+     }
+    :{
+      action,
+      run,
+      evidence,
+      confirmed:true,
+      evidenceReconfirmed,
+      publicConsent:consent
+     };
+
+   approvalBusy=true;
+
+   const current=generation;
+
+   try{
+
+    const response=await fetch(
+     specialist
+      ?'/api/specialists'
+      :'/api/orchestration',
+     {
+      method:'POST',
+      cache:'no-store',
+      redirect:'error',
+      credentials:'same-origin',
+
+      headers:{
+       Authorization:'Bearer '+token,
+       Accept:'application/json',
+       'Content-Type':'application/json'
+      },
+
+      body:JSON.stringify(body)
+
+     }
+    );
+
+    const data=await response.json();
+
+    if(current!==generation)return;
+
+    approvalResult.textContent=
+     'HTTP '+response.status+'\\n'+
+     JSON.stringify(data,null,2);
+
+   }catch{
+
+    if(current!==generation)return;
+
+    approvalResult.textContent=language(
+     'Request outcome unknown. Inspect the current state before retrying.',
+     'Versoekuitkoms onbekend. Inspekteer die huidige toestand voordat jy weer probeer.'
+    );
+
+   }finally{
+
+    approvalBusy=false;
+
+   }
+
+  }
+
+  for(const [action,en,afrikaans] of [
+
+   ['approve-evidence',
+    'Approve evidence',
+    'Keur bewyse goed'],
+
+   ['revoke-evidence',
+    'Revoke evidence',
+    'Herroep bewyse'],
+
+   ['renew-evidence',
+    'Renew approval',
+    'Hernu goedkeuring'],
+
+   ['accept',
+    'Accept specialist result',
+    'Aanvaar spesialisresultaat']
+
+  ]){
+
+   const button=element(
+    'button',
+    language(en,afrikaans)
+   );
+
+   button.type='button';
+   button.className='btn small';
+
+   button.addEventListener(
+    'click',
+    ()=>approvalAction(action)
+   );
+
+   approval.append(button);
+
+  }
+
+  approval.append(approvalResult);
+
+  content.append(approval);
+
+
 
 
   content.append(
