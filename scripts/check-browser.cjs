@@ -164,7 +164,14 @@ async function verify() {
     for (const width of [320, 390, 768, 820, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'Afrikaans landing page overflow at ' + width);
+      const widthCheck = await page.evaluate(() => {
+        const view = document.documentElement.clientWidth;
+        const issues = [...document.querySelectorAll('main *, header *, footer *')]
+          .filter(node => node.getBoundingClientRect().right > view + 3).slice(0, 10)
+          .map(node => node.tagName + '.' + (node.id || node.className));
+        return [document.documentElement.scrollWidth, issues];
+      });
+      assert.equal(widthCheck[0], width, 'Afrikaans landing page overflow at ' + width + ': ' + widthCheck[1]);
     }
     const afStudio = new URL('af/' + studioPath, base).href;
     await page.goto(afStudio);
@@ -213,8 +220,7 @@ async function verify() {
     await page.locator('[name=email]').fill('prim8pixels777@gmail.com');
     await page.locator('#factory-form [type=submit]').click();
     const preview = page.frameLocator('#factory-preview');
-    await preview.locator('h1').waitFor();
-    assert.equal(await preview.locator('h1').textContent(), '<script>sample</script>');
+    await preview.getByRole('heading', { name: '<script>sample</script>' }).waitFor();
     await page.waitForFunction(() => document.querySelector('#factory-preview').contentDocument.adoptedStyleSheets.length > 0);
     await page.locator('#preview-mobile').click();
     assert.equal(await page.locator('#preview-mobile').getAttribute('aria-pressed'), 'true');

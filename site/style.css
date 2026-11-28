@@ -121,3 +121,9 @@ html.low-data .hero { background: #120b20; }
   header { flex-wrap: wrap; }
   header nav { flex-basis: 100%; order: 1; flex-wrap: wrap; justify-content: center; gap: 12px 18px; }
 }
+.quote { grid-template-columns: minmax(0,1fr); }
+.quote > *, .cards article, .launch-actions > * { min-width: 0; }
+@media (max-width: 800px) {
+  main, footer { overflow-wrap: anywhere; }
+  .quote .btn, .quote .outline { max-width: 100%; white-space: normal; }
+}
