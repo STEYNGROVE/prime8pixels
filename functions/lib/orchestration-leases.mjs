@@ -31,11 +31,13 @@ export async function claimTask(
 
     const checks = parents.map(() => `
       AND EXISTS (
-        SELECT 1 FROM orchestration_tasks p
+        SELECT 1 FROM orchestration_authorized_dependencies p
         WHERE p.tenant_id=t.tenant_id
           AND p.run_id=t.run_id
           AND p.specialist=?
-          AND p.state='accepted'
+          AND p.approved_at<=?
+        AND p.approved_at>=?
+        AND p.expires_at>?
       )
     `).join(' ');
 
@@ -65,7 +67,7 @@ export async function claimTask(
     `).bind(
       token,now+LEASE_SECONDS,now,
       task.id,tenant,runId,now,
-      ...parents
+      ...parents.flatMap(parent=>[parent,now,now-7*86400,now])
     ).first();
 
     if (row) return row;
