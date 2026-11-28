@@ -1,7 +1,7 @@
 const packages = [
-  { setup: 2999, monthly: 399 },
-  { setup: 7999, monthly: 999 },
-  { setup: 14999, monthly: 1999 },
+  { setup: 2500, monthly: 250 },
+  { setup: 4500, monthly: 450 },
+  { setup: 7500, monthly: 750 },
 ];
 
 const extras = [
@@ -16,7 +16,7 @@ const monthly = document.querySelector('#monthly');
 const form = document.querySelector('#lead');
 const whatsappQuote = document.querySelector('#whatsapp-quote');
 const whatsappContact = whatsappQuote.href;
-const money = amount => 'R' + amount.toLocaleString('en-ZA');
+const money = amount => 'R' + amount.toLocaleString('en-ZA').replace(/\s/g, ',');
 
 function updateQuote() {
   const selectedPackage = packages[Number(packageSelect.value)];
@@ -31,7 +31,7 @@ function updateQuote() {
     'Estimated monthly: ' + monthly.textContent,
   ];
   const message = [
-    'Hi PIXELPUNK! I’d like a written quote for this project.',
+    'Hi prime8pixels! I’d like a written quote for this project.',
     '',
     ...quote,
   ].join('\n');
@@ -55,7 +55,7 @@ form.addEventListener('submit', event => {
   const quote = updateQuote();
   const fields = new FormData(form);
   const brief = [
-    'PIXELPUNK project brief',
+    'prime8pixels project brief',
     '',
     'Name: ' + fields.get('name'),
     'Email: ' + fields.get('email'),
@@ -69,7 +69,7 @@ form.addEventListener('submit', event => {
   const url = URL.createObjectURL(new Blob([brief], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'pixelpunk-project-brief.txt';
+  link.download = 'prime8pixels-project-brief.txt';
   document.body.append(link);
   link.click();
   link.remove();

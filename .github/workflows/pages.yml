@@ -1,4 +1,4 @@
-name: Deploy PIXELPUNK to Pages
+name: Check prime8pixels Pages build
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: github-pages
+  group: pages-checks
   cancel-in-progress: false
 
 permissions:
@@ -17,20 +17,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: sh scripts/build.sh
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deployment
+      - run: sh scripts/build-cloudflare.sh

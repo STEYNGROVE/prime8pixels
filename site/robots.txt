@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://prime8pixels.pages.dev/sitemap.xml

@@ -1,11 +1,12 @@
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from re import findall
 from urllib.parse import unquote, urljoin, urlsplit
 
-DIST = Path("dist")
-BASE = "https://steyngrove.github.io/pixelpunk/"
-assert {path.name for path in DIST.iterdir()} == {"index.html", "style.css", "app.js", "pixelpunk-share.jpg"}
+DIST = Path(sys.argv[1])
+BASE = "https://prime8pixels.pages.dev/"
+assert {path.name for path in DIST.iterdir()} == {"index.html", "style.css", "app.js", "prime8pixels-share.jpg", "mascot.webp", "404.html", "_headers", "favicon.ico", "robots.txt", "sitemap.xml"}
 
 
 class Page(HTMLParser):
@@ -32,8 +33,7 @@ for url in page.urls + css_urls:
     if resolved.netloc != origin:
         assert resolved.scheme == "https", f"Unexpected external URL {url}"
         continue
-    assert resolved.path.startswith("/pixelpunk/"), f"URL outside Pages path: {url}"
-    path = unquote(resolved.path.removeprefix("/pixelpunk/")) or "index.html"
+    path = unquote(resolved.path.lstrip("/")) or "index.html"
     assert (DIST / path).is_file(), f"Missing file for {url}"
     if resolved.fragment:
         assert path == "index.html" and unquote(resolved.fragment) in page.ids, f"Missing anchor {url}"
