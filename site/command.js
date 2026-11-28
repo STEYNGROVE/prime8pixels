@@ -832,6 +832,227 @@ get('commercial-workflow').addEventListener('click',()=>{
 
   content.append(capacity);
 
+  const operations=document.createElement(
+   'section'
+  );
+
+  operations.append(
+   element('h3',language(
+    'Workflow control centre',
+    'Werkvloeibeheersentrum'
+   ))
+  );
+
+  const workflowId=document.createElement(
+   'input'
+  );
+
+  workflowId.type='text';
+  workflowId.placeholder=language(
+   'Orchestration run UUID',
+   'Orkestrasielopie UUID'
+  );
+
+  workflowId.setAttribute(
+   'aria-label',
+   workflowId.placeholder
+  );
+
+  workflowId.autocomplete='off';
+
+  const credential=document.createElement(
+   'input'
+  );
+
+  credential.type='password';
+  credential.autocomplete='off';
+  credential.maxLength=64;
+
+  credential.placeholder=language(
+   'Operator access code',
+   'Operateurskode'
+  );
+
+  credential.setAttribute(
+   'aria-label',
+   credential.placeholder
+  );
+
+  const confirmation=document.createElement(
+   'input'
+  );
+
+  confirmation.type='checkbox';
+
+  const confirmationLabel=document.createElement(
+   'label'
+  );
+
+  confirmationLabel.append(
+   confirmation,
+   document.createTextNode(language(
+    ' Confirm workflow state change',
+    ' Bevestig werkvloeiverandering'
+   ))
+  );
+
+  const result=document.createElement('pre');
+
+  result.setAttribute('aria-live','polite');
+
+  operations.append(
+   workflowId,
+   credential,
+   confirmationLabel
+  );
+
+  let busy=false;
+
+  async function execute(action){
+
+   if(busy)return;
+
+   const id=workflowId.value.trim();
+   const token=credential.value.trim();
+   const confirmed=confirmation.checked;
+
+   credential.value='';
+   confirmation.checked=false;
+   result.textContent='';
+
+   if(
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) ||
+    !/^[a-f0-9]{64}$/.test(token)
+   ){
+
+    result.textContent=language(
+     'Valid run UUID and operator code required.',
+     'Geldige UUID en operateurskode vereis.'
+    );
+
+    return;
+
+   }
+
+   if(action!=='inspect' && !confirmed){
+
+    result.textContent=language(
+     'Explicit confirmation required.',
+     'Uitdruklike bevestiging vereis.'
+    );
+
+    return;
+
+   }
+
+   busy=true;
+
+   const current=generation;
+
+   try{
+
+    const inspect=action==='inspect';
+
+    const response=await fetch(
+     inspect
+      ?'/api/orchestration?id='+encodeURIComponent(id)
+      :'/api/orchestration',
+     {
+      method:inspect?'GET':'POST',
+      cache:'no-store',
+      redirect:'error',
+      credentials:'same-origin',
+
+      headers:{
+       Authorization:'Bearer '+token,
+       Accept:'application/json',
+       'Content-Type':'application/json'
+      },
+
+      ...(inspect?{}:{
+       body:JSON.stringify({
+        action,
+        id,
+        confirmed:true
+       })
+      })
+
+     }
+    );
+
+    if(current!==generation)return;
+
+    const data=await response.json();
+
+    if(!response.ok){
+
+     result.textContent=language(
+      'Request rejected: ',
+      'Versoek geweier: '
+     )+response.status;
+
+     return;
+
+    }
+
+    result.textContent=JSON.stringify(
+     data,null,2
+    );
+
+    status.textContent=language(
+     'Request completed. Reload intelligence for updated totals.',
+     'Versoek voltooi. Herlaai intelligensie vir nuwe totale.'
+    );
+
+   }catch{
+
+    if(current!==generation)return;
+
+    result.textContent=language(
+     'Service unavailable.',
+     'Diens onbeskikbaar.'
+    );
+
+   }finally{
+
+    busy=false;
+
+   }
+
+  }
+
+  for(const [action,en,afrikaans] of [
+
+   ['inspect','Inspect workflow','Inspekteer werkvloei'],
+
+   ['pause','Pause workflow','Onderbreek werkvloei'],
+
+   ['resume','Resume workflow','Hervat werkvloei']
+
+  ]){
+
+   const button=element(
+    'button',
+    language(en,afrikaans)
+   );
+
+   button.type='button';
+   button.className='btn small';
+
+   button.addEventListener(
+    'click',
+    ()=>execute(action)
+   );
+
+   operations.append(button);
+
+  }
+
+  operations.append(result);
+
+  content.append(operations);
+
+
 
   content.append(
    element('p',language(
