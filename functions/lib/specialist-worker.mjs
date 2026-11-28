@@ -1,5 +1,6 @@
 import { onRequestPost as infer } from '../api/prime.js';
 import { auditOwn, publicUrl } from '../api/audit.js';
+import { loadApprovedProofContext } from './orchestration-dependencies.mjs';
 import { specialists, robotOwnUrl, certificationActive } from './specialist-catalog.mjs';
 
 import {
@@ -53,7 +54,10 @@ async function product(job, env, origin) {
     body:JSON.stringify({task,consent:true,format:'structured',lang:job.language,
       prompt:job.notes + (job.source ? '\nReference URL (not fetched): '+job.source : '')}),
   });
-  const result=await infer({request,env,specialty:instruction,internalDailyLimit:certificationActive(env,job.tenant_id,Math.floor(Date.now()/1000))?17:undefined});
+  const now = Math.floor(Date.now()/1000);
+  const proofContext = await loadApprovedProofContext(db,job.tenant_id,job.id,now);
+  const result=await infer({request,env,specialty:instruction,proofContext,
+    internalDailyLimit:certificationActive(env,job.tenant_id,now)?17:undefined});
   if (!result.ok) throw Error(result.status===429?'provider-quota':'provider-unavailable');
   const body=await result.json();
   return {type:'groq-draft',draft:body.draft,usage:body.usage};

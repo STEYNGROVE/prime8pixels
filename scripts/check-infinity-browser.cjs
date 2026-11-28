@@ -259,6 +259,53 @@ async function verify(){
    ''
   );
 
+  const sha256='d'.repeat(64);
+  await page.route('**/api/workspace',route=>route.fulfill({json:{
+   role:'operator',records:[],totals:{},conversion:[],workflow:[],
+   usage:[],providers:[],snapshots:[],events:[]
+  }}));
+  for (const name of ['delivery','specialists','commercial']) {
+   await page.route('**/api/'+name+'**',route=>route.fulfill({status:503}));
+  }
+  await page.route('**/api/website-vault**',async route=>{
+   const request=route.request();
+   assert.equal(request.headers().authorization,'Bearer '+token);
+   assert(!request.url().includes(token));
+   const query=new URL(request.url()).searchParams;
+   if (query.get('view')==='runs') return route.fulfill({json:{runs:[
+    {id:run,title:'Synthetic business',created_at:1}
+   ]}});
+   if (query.has('run')) return route.fulfill({json:{
+    specifications:[{id:evidence,version:1,state:'review'}],
+    artifacts:[{id:job,version:1,language:'en',bytes:60,specification_id:evidence,state:'private-draft'}]
+   }});
+   if (query.get('view')==='preview') return route.fulfill({
+    contentType:'text/html',body:'<h1>Private preview</h1>'
+   });
+   return route.fulfill({json:{id:evidence,sha256,state:'review',plan:{},events:[]}});
+  });
+  await page.locator('#workspace-token').fill(token);
+  await page.getByRole('button',{name:'Open workspace',exact:true}).click();
+  await page.locator('#vault-refresh').click();
+  await page.locator('#vault-run option[value="'+run+'"]').waitFor({state:'attached'});
+  await page.locator('#vault-run').selectOption(run);
+  await page.locator('#vault-spec option[value="'+evidence+'"]').waitFor({state:'attached'});
+  await page.locator('#vault-spec').selectOption(evidence);
+  await page.locator('#vault-details').waitFor();
+  assert.equal(await page.locator('[data-vault-action=approved]').isDisabled(),true);
+  await page.locator('#vault-hash').fill(sha256);
+  assert.equal(await page.locator('[data-vault-action=approved]').isEnabled(),true);
+  await page.locator('#vault-artifact').selectOption(job);
+  await page.locator('#vault-preview').click();
+  await page.frameLocator('#vault-frame').getByRole('heading',{name:'Private preview'}).waitFor();
+  assert.equal(await page.locator('#vault-frame').getAttribute('sandbox'),'');
+  assert.equal(await page.evaluate(value=>Object.values(localStorage).includes(value),token),false);
+  await page.locator('#workspace-logout').click();
+  await page.locator('#website-vault').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#vault-frame').getAttribute('srcdoc'),null);
+  assert.equal(await page.locator('#vault-hash').inputValue(),'');
+  console.log('MOBILE VAULT WORKFLOW, HASH CONFIRMATION AND SIGN-OUT: PASS');
+
   assert.deepEqual(errors,[]);
 
   console.log('DASHBOARD LOCK: PASS');

@@ -438,6 +438,22 @@ assert.equal(fourth.version,4);
 
 console.log('FAILED REQUESTS PRESERVE VERSION: PASS');
 
+const {loadApprovedProofContext} = await import('../functions/lib/orchestration-dependencies.mjs');
+const linkedJob = specialist => sql.prepare(`
+ SELECT specialist_job_id FROM orchestration_tasks WHERE run_id=? AND specialist=?
+`).get(run.id,specialist).specialist_job_id;
+const scoreJob = linkedJob('opportunity_scoring');
+const seoJob = linkedJob('seo_optimization');
+const proofUpdate = sql.prepare('UPDATE specialist_jobs SET result=? WHERE id=?');
+proofUpdate.run(JSON.stringify({type:'recorded-qualification',score:75,notes:'Do not send raw evidence'}),scoreJob);
+assert.deepEqual(await loadApprovedProofContext(db,tenant,seoJob,now),[
+ {specialist:'opportunity_scoring',score:75}
+]);
+assert.deepEqual(await loadApprovedProofContext(db,other,seoJob,now),[]);
+assert.deepEqual(await loadApprovedProofContext(db,tenant,seoJob,now+86400),[]);
+assert.deepEqual(await loadApprovedProofContext(db,tenant,linkedJob('lead_verification'),now),[]);
+console.log('BOUNDED UPSTREAM PROOF TRANSFER AND TENANT ISOLATION: PASS');
+
 const vault = await import('../functions/api/website-vault.js');
 const {digest} = await import('../functions/lib/http.mjs');
 const operator = 'a'.repeat(64);
