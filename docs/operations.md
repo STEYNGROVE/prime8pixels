@@ -29,3 +29,17 @@ Consent expires after 90 days. Audit events expire after 365 days. The daily aut
 The GitHub operations workflow checks the four production routes, security headers, unauthenticated CRM behaviour and feature flags, then runs the bounded retention endpoint. It uses a dedicated encrypted secret that can only invoke cleanup. Review failed runs in GitHub Actions. Overpass self-recovers after cooldown and falls back to verified snapshots. If an application release is unhealthy, restore the previous successful deployment in Cloudflare Pages and confirm the canonical pages over HTTPS.
 
 PRIME scopes for strategy, copy, concepts and proposals remain gated by the Groq credential and model. PRIME has no tools that can send messages, change CRM state, change infrastructure or approve records. Enable only after testing the selected model and verifying the intended service tier.
+
+## Production launch
+
+The official business inbox is prim8pixels777@gmail.com. Contact and support links open a visitor-initiated email draft. The application has no mail credentials or sending integration. Verify ownership in a connected session for that exact account and verify authorized delivery before enabling a provider.
+
+The private workspace at `/command` requires an expiring bearer code. Tenant operators manage records and may share only designated record types with their own customers. Store codes in approved private channels, use separate customer tenants, and rotate or revoke credentials in D1. Customer data stays out of the service-worker cache. Exported workspace records become the operator's responsibility.
+
+D1 preview and production bindings use separate databases and keys. Before a schema change, retrieve a production D1 Time Travel bookmark and check the recovery window. Test restore with synthetic data in an isolated database. A production restore overwrites live state and requires explicit approval. A Pages rollback and D1 rollback are separate actions. Keep independent backups encrypted in an approved location if longer retention is required.
+
+The website factory exports standalone static HTML. Scripts from visitor inputs are escaped and the preview runs with scripts and forms blocked. Published contact forms use the business address supplied by the visitor to open an email draft. Review text, publishing consent and asset rights before committing a customer site to an approved repository and linking its own Cloudflare Pages project. The agency's Pages project is reserved for prime8pixels.
+
+The controlled Lighthouse workflow measures the owned studio and factory, logs mobile lab scores, and runs on a weekly schedule. The daily production workflow monitors availability, headers and maintenance. Lab timing is a measurement under the runner's conditions.
+
+[Cloudflare D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)

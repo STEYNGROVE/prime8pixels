@@ -32,6 +32,8 @@ function updateQuote() {
     localeText('Estimated once-off setup: ', 'Geskatte eenmalige opstelling: ') + setup.textContent,
     localeText('Estimated monthly: ', 'Geskat per maand: ') + monthly.textContent,
   ];
+  const requested = [...document.querySelectorAll('[name=scope-service]:checked')].map(input => input.value);
+  if (requested.length) quote.push(localeText('Separate scope requested: ', 'Afsonderlike omvang aangevra: ') + requested.join(', '));
   const message = [
     localeText('Hi prime8pixels! I’d like a written quote for this project.', 'Hallo prime8pixels! Ek wil graag ’n skriftelike kwotasie vir hierdie projek aanvra.'),
     '',

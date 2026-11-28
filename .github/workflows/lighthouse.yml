@@ -1,0 +1,25 @@
+name: Controlled mobile Lighthouse
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Measure public production pages
+        run: |
+          set -eu
+          for route in studio factory; do
+            npx --yes lighthouse@12.8.2 "https://prime8pixels.pages.dev/$route" --quiet --output=json --output-path="$route.json" --chrome-flags="--headless --no-sandbox"
+            node -e 'const r=require("./"+process.argv[1]+".json"); if (r.runtimeError || new URL(r.finalDisplayedUrl).origin!=="https://prime8pixels.pages.dev") process.exit(1); console.log(JSON.stringify({url:r.finalDisplayedUrl,scores:Object.fromEntries(Object.entries(r.categories).map(([k,v])=>[k,v.score])),lcpMs:Math.round(r.audits["largest-contentful-paint"].numericValue)}));' "$route"
+          done
