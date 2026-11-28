@@ -7,11 +7,11 @@ from urllib.parse import unquote, urljoin, urlsplit
 output = Path(sys.argv[1])
 base = "https://prime8pixels.pages.dev/"
 expected = {
-    "index.html", "studio.html", "style.css", "studio.css", "app.js", "studio.js",
+    "index.html", "i18n.js", "studio.html", "style.css", "studio.css", "app.js", "studio.js",
     "prime8pixels-share.jpg", "mascot.webp", "404.html", "_headers", "favicon.ico",
     "robots.txt", "sitemap.xml", "_routes.json",
 }
-assert {path.name for path in output.iterdir()} == expected
+assert {path.name for path in output.iterdir()} == expected | {"af"}
 
 
 class Page(HTMLParser):
@@ -33,7 +33,7 @@ class Page(HTMLParser):
             self.urls.append(values["content"])
 
 
-pages = {path.name: Page(path) for path in output.glob("*.html")}
+pages = {str(path.relative_to(output)): Page(path) for path in output.rglob("*.html")}
 for name, page in pages.items():
     origin = base if name == "index.html" else urljoin(base, name)
     for url in page.urls:
@@ -42,8 +42,10 @@ for name, page in pages.items():
         if resolved.netloc != urlsplit(base).netloc:
             continue
         path = unquote(resolved.path.lstrip("/")) or "index.html"
-        if path == "studio":
-            path = "studio.html"
+        if path.endswith("/"):
+            path += "index.html"
+        if path in {"studio", "af/studio"}:
+            path += ".html"
         assert (output / path).is_file(), f"Missing file for {url} in {name}"
         if resolved.fragment:
             assert unquote(resolved.fragment) in pages[path].ids, f"Missing anchor {url} in {name}"

@@ -4,11 +4,14 @@ import { DatabaseSync } from 'node:sqlite';
 import * as prime from '../functions/api/prime.js';
 import * as portal from '../functions/api/projects.js';
 import * as leads from '../functions/api/leads.js';
+import * as prospects from '../functions/api/prospects.js';
+import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
 
 const sql = new DatabaseSync(':memory:');
 sql.exec('PRAGMA foreign_keys=on');
 sql.exec(readFileSync(new URL('../migrations/001-studio.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/002-acquisition.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -69,7 +72,7 @@ const realFetch = globalThis.fetch;
 try {
   globalThis.fetch = async (address, options) => {
     assert.equal(address, 'https://api.groq.com/openai/v1/chat/completions');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(JSON.parse(options.body).messages[1].content, data.prompt);
     return Response.json({ choices: [{ message: { content: 'Fixture response.' } }] });
   };
@@ -115,3 +118,34 @@ assert.equal((await remove(customer)).status, 401);
 assert.equal((await remove(operator)).status, 204);
 assert.deepEqual((await (await records(operator)).json()).leads, []);
 console.log('API flags, quotas, mocked Groq, origin and size checks, authentication, tenant isolation and consent tests passed');
+
+for (const candidate of [
+  'http://prime8pixels.pages.dev/', 'https://127.0.0.1/', 'https://[::1]/',
+  'https://169.254.169.254/', 'https://2130706433/', 'https://localhost/',
+  'https://service.internal/', 'https://user@prime8pixels.pages.dev/',
+  'https://prime8pixels.pages.dev:8443/', 'https://prime8pixels.pages.dev/?token=a',
+  'https://prime8pixels.pages.dev/#fragment',
+]) assert.equal(publicUrl(candidate), null, candidate);
+const approved = publicUrl(origin + '/studio');
+let outgoing = [];
+await assert.rejects(auditOwn(approved, async (url, options) => {
+  outgoing.push([url, options.redirect]);
+  return new Response(null, { status: 302, headers: { Location: 'https://other.example.com/' } });
+}, class {}), /redirect denied/);
+assert.deepEqual(outgoing, [[origin + '/studio', 'manual']]);
+outgoing = [];
+await assert.rejects(auditOwn(publicUrl('https://other.example.com/'), async url => outgoing.push(url), class {}), /origin denied/);
+assert.deepEqual(outgoing, []);
+
+const prospectEnv = { ...env, PROSPECTS_ENABLED: 'true' };
+const prospectData = { name: 'Fixture business', source: 'https://www.openstreetmap.org/node/1',
+  evidence: 'Fixture observation.', opportunity: 'Fixture opportunity.', reviewed: true };
+const save = (data, token) => prospects.onRequestPost({ env: prospectEnv, request: makeRequest('prospects', { data, token }) });
+assert.equal((await save(prospectData, customer)).status, 401);
+assert.equal((await save({ ...prospectData, reviewed: false }, operator)).status, 400);
+assert.equal((await save(prospectData, operator)).status, 201);
+assert.equal((await save({ ...prospectData, source: prospectData.source + '/' }, operator)).status, 409);
+assert.equal((await prospects.onRequestGet({ env: prospectEnv, request: makeRequest('prospects', { token: customer }) })).status, 401);
+const reviewed = await prospects.onRequestGet({ env: prospectEnv, request: makeRequest('prospects', { token: operator }) });
+assert.equal((await reviewed.json()).prospects[0].source_url, prospectData.source);
+console.log('Audit origin and redirect protections, prospect permissions and duplicate prevention passed');

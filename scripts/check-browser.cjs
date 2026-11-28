@@ -130,6 +130,72 @@ async function verify() {
     await page.waitForURL(url => url.pathname === '/' && url.hash === '#quote');
     assert.match(await page.locator('#lead textarea').inputValue(), /Concept carried into quote/);
     console.log('Studio concepts, text injection, download, palette, language, growth, inert diagnostics, automation, keyboard and quote handoff passed');
+    await page.locator('#conversion-consent').check();
+    const [proposal] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#proposal').click(),
+    ]);
+    const proposalText = await text(await proposal.createReadStream());
+    assert.match(proposalText, /preliminary website proposal/);
+    assert.match(proposalText, /Concept carried into quote/);
+    assert.match(await page.evaluate(() => localStorage.getItem('prime8pixels-conversion-counts')), /"proposal":1/);
+    await page.locator('#conversion-consent').uncheck();
+    assert.equal(await page.evaluate(() => localStorage.getItem('prime8pixels-conversion-counts')), null);
+    await page.locator('[data-language=af]').click();
+    await page.waitForURL(url => url.pathname === '/af/');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'af-ZA');
+    assert.equal(await page.locator('[hreflang=en-ZA]').getAttribute('href'), 'https://prime8pixels.pages.dev/');
+    for (const [plan, [setup, monthly]] of prices.entries()) {
+      for (let mask = 0; mask < 8; mask++) {
+        await page.locator('#package').selectOption(String(plan));
+        let total = setup;
+        for (const [index, [id, price]] of extras.entries()) {
+          const checked = Boolean(mask & (1 << index));
+          await page.locator('#' + id).setChecked(checked);
+          if (checked) total += price;
+        }
+        const href = await page.locator('#whatsapp-quote').getAttribute('href');
+        const draft = new URL(href).searchParams.get('text');
+        assert.ok(draft.includes('Pakket: '));
+        assert.ok(draft.includes('Geskatte eenmalige opstelling: ' + rand(total)));
+        assert.ok(draft.includes('Geskat per maand: ' + rand(monthly)));
+      }
+    }
+    for (const width of [320, 390, 768, 820, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'Afrikaans landing page overflow at ' + width);
+    }
+    const afStudio = new URL('af/' + studioPath, base).href;
+    await page.goto(afStudio);
+    await page.locator('#research-name').fill('Fixture business');
+    await page.locator('#research-source').fill('https://www.openstreetmap.org/node/1');
+    await page.locator('#research-evidence').fill('Fixture observation');
+    await page.locator('#research-opportunity').fill('Fixture improvement');
+    await page.locator('#research-reviewed').check();
+    await page.locator('#qualify button[type=submit]').click();
+    assert.match(await page.locator('#outreach').inputValue(), /Slegs vir hersiening en goedkeuring/);
+    assert.equal(await page.locator('#concept-name').inputValue(), 'Fixture business');
+    assert.equal(await page.locator('#concept-copy').inputValue(), 'Fixture improvement');
+    console.log('24 Afrikaans quotes, multilingual SEO, local consent, proposals and reviewed outreach passed');
+
+    const voice = await browser.newPage();
+    await voice.addInitScript(() => {
+      window.SpeechRecognition = class {
+        start() {
+          if (this.continuous || this.interimResults || this.lang !== 'af-ZA') throw Error('Invalid recognition options');
+          this.onresult({ results: [[{ transcript: 'Voorbeeld uit mikrofoon' }]] });
+          setTimeout(() => this.onend(), 0);
+        }
+        stop() { this.onend(); }
+        abort() { this.onend(); }
+      };
+    });
+    voice.on('dialog', dialog => dialog.accept());
+    await voice.goto(afStudio);
+    await voice.locator('#concept-mic').click();
+    assert.equal(await voice.locator('#concept-title').inputValue(), 'Voorbeeld uit mikrofoon');
+    console.log('Permission-confirmed single-session browser speech fixture passed');
     assert.deepEqual(errors, []);
     console.log('Browser layout and mascot checks passed at six viewport widths');
   } finally {

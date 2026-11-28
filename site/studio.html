@@ -13,11 +13,12 @@
 <link rel="icon" href="./favicon.ico">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./studio.css">
+<script defer src="./i18n.js"></script>
 <script defer src="./studio.js"></script>
 </head>
 <body class="studio">
 <a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
-<header><a class="logo" href="./">prime<span>8</span>pixels</a><nav aria-label="Studio"><a href="#concept" data-af="Konsep">Concept</a><a href="#growth" data-af="Groei">Growth</a><a href="./#quote" data-af="Kry ’n kwotasie">Get a quote</a></nav><button class="btn small" type="button" id="language" lang="af">Afrikaans</button></header>
+<header><a class="logo" href="./" data-home="">prime<span>8</span>pixels</a><nav aria-label="Studio"><a href="#concept" data-af="Konsep">Concept</a><a href="#growth" data-af="Groei">Growth</a><a href="#acquisition" data-af="Besigheidsnavorsing">Business research</a><a href="./#quote" data-home="#quote" data-af="Kry ’n kwotasie">Get a quote</a></nav><button class="btn small" type="button" id="language" lang="af">Afrikaans</button></header>
 <main id="main" tabindex="-1">
 <section class="hero studio-hero">
 <div class="eyebrow" data-af="BOU. TOETS. VERBETER.">BUILD. TEST. REFINE.</div>
@@ -37,7 +38,8 @@
 <label><span data-af="Opskrif">Headline</span><input id="concept-title" maxlength="100"></label>
 <label><span data-af="Aanbod">Offer</span><textarea id="concept-copy" maxlength="280" rows="2"></textarea></label>
 <label><span data-af="Aksieknoppie">Call to action</span><input id="concept-cta" maxlength="35"></label>
-<div class="tools"><button id="concept-download" type="button" data-af="Laai konsep af">Download concept</button><button id="concept-quote" type="button" data-af="Gebruik in kwotasie">Use in quote</button></div>
+<div class="tools"><button type="button" id="concept-mic" hidden data-af="Dikteer opskrif">Dictate headline</button><button id="concept-download" type="button" data-af="Laai konsep af">Download concept</button><button id="concept-quote" type="button" data-af="Gebruik in kwotasie">Use in quote</button></div>
+<p id="concept-mic-status" role="status"></p>
 </div>
 <article class="preview" data-palette="signal">
 <p id="preview-name"></p><h3 id="preview-title"></h3><p id="preview-copy"></p>
@@ -67,6 +69,12 @@
 <section class="panel" id="evidence">
 <h2 data-af="HTML-kontrole">HTML diagnostics</h2>
 <p data-af="Plak die bronkode van ’n bladsy wat jy mag hersien. Die kontrole loop plaaslik en laai geen URL’s of hulpbronne nie.">Paste source from a page you have permission to review. Checks run locally and fetch no URLs or resources.</p>
+<form id="live-audit" hidden>
+<label><span data-af="Openbare HTTPS-URL">Public HTTPS URL</span><input type="url" id="audit-url" maxlength="1000" placeholder="https://prime8pixels.pages.dev/" required></label>
+<label class="check"><input type="checkbox" id="audit-permission" required><span data-af="Ek het toestemming om hierdie bladsy te toets.">I have permission to check this page.</span></label>
+<p id="audit-scope"></p><button type="submit" data-af="Kontroleer lewendige bladsy">Check live page</button>
+</form>
+<output id="audit-result" aria-live="polite"></output>
 <form id="diagnostics"><label><span data-af="HTML-bronkode">HTML source</span><textarea id="source" rows="4" required maxlength="100000"></textarea></label>
 <button type="submit" data-af="Kontroleer bronkode">Check source</button></form>
 <ul id="findings" aria-live="polite"></ul>
@@ -86,7 +94,8 @@
 <label><span data-af="Taak">Task</span><select id="prime-task"><option value="advice" data-af="Besigheidsadvies">Business advice</option><option value="content" data-af="Bemarkingskonsep">Marketing draft</option></select></label>
 <label><span data-af="Jou vraag">Your question</span><textarea id="prime-question" rows="4" required minlength="10" maxlength="800"></textarea></label>
 <label class="check"><input type="checkbox" id="prime-consent" required><span data-af="Ek stem in dat hierdie vraag aan Groq gestuur word.">I agree to send this question to Groq.</span></label>
-<div class="tools"><button type="submit" data-af="Vra PRIME">Ask PRIME</button><button id="prime-speak" type="button" hidden data-af="Lees antwoord hardop">Read response aloud</button></div>
+<div class="tools"><button type="button" id="prime-mic" hidden data-af="Dikteer vraag">Dictate question</button><button type="submit" data-af="Vra PRIME">Ask PRIME</button><button id="prime-speak" type="button" hidden data-af="Lees antwoord hardop">Read response aloud</button></div>
+<p id="prime-mic-status" role="status"></p>
 </form>
 <output id="prime-result" aria-live="polite"></output>
 </section>
@@ -105,12 +114,32 @@
 </form>
 <output id="updates-status" aria-live="polite"></output>
 </section>
+<section class="panel wide" id="acquisition">
+<h2 data-af="Besigheidsnavorsing">Business research</h2>
+<p data-af="Teken ’n openbare bron en ’n waarneming aan voordat jy ’n konsep of ’n voorgestelde boodskap opstel. Bevestig besonderhede by die bron.">Record a public source and an observation before drafting a concept or outreach copy. Verify details against the source.</p>
+<form id="discover" hidden><label><span data-af="Bedryf in Bethlehem">Industry in Bethlehem</span><select id="discover-category"><option value="food" data-af="Restaurante">Restaurants</option><option value="beauty" data-af="Haarsalonne">Hairdressers</option><option value="accommodation" data-af="Gastehuise">Guest houses</option></select></label>
+<button type="submit" data-af="Soek openbare inskrywings">Find public listings</button>
+</form>
+<p><a href="https://www.openstreetmap.org/#map=13/-28.232/28.305">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/copyright">ODbL</a></p>
+<p id="discover-status" role="status"></p><ul id="discover-results"></ul>
+<form id="qualify">
+<label><span data-af="Ondernemingsnaam">Business name</span><input id="research-name" maxlength="100" required></label>
+<label><span data-af="Openbare bron (HTTPS)">Public source (HTTPS)</span><input id="research-source" type="url" maxlength="1000" required></label>
+<label><span data-af="Geverifieerde waarneming">Verified observation</span><textarea id="research-evidence" maxlength="600" required></textarea></label>
+<label><span data-af="Voorgestelde verbetering">Suggested improvement</span><textarea id="research-opportunity" maxlength="600" required></textarea></label>
+<label class="check"><input id="research-reviewed" type="checkbox" required><span data-af="Ek het die openbare bron hersien en geen persoonlike besonderhede ingesluit nie.">I reviewed the public source and included no personal details.</span></label>
+<div class="tools"><button type="submit" data-af="Berei konsep en konsepboodskap voor">Prepare concept and outreach draft</button><button id="prospect-save" type="button" hidden data-af="Stoor in CRM">Save in CRM</button></div>
+</form>
+<label id="prospect-auth" hidden><span data-af="Operateur se toegangskode">Operator access code</span><input id="prospect-token" type="password" maxlength="64" autocomplete="off"></label>
+<p id="prospect-status" role="status"></p>
+<label id="outreach-label" hidden><span data-af="Konsepboodskap vir menslike goedkeuring">Draft for human approval</span><textarea id="outreach" rows="6"></textarea></label>
+</section>
 <section class="panel wide" id="privacy">
 <h2 data-af="Privaatheid">Privacy</h2>
-<p data-af="Konsepte, berekeninge en HTML-kontroles bly op hierdie bladsy. As jy ’n konsep na die kwotasie oordra, bly dit tydelik in dieselfde oortjie. Aflaaie bly op jou toestel. WhatsApp is ’n eksterne diens.">Concepts, calculations and HTML checks stay on this page. Sending a concept to the quote form uses temporary storage in this tab. Downloads stay on your device. WhatsApp is an external service.</p>
+<p data-af="Konsepte, berekeninge en HTML-kontroles bly op hierdie bladsy. As jy ’n konsep na die kwotasie oordra, bly dit tydelik in dieselfde oortjie. Aflaaie bly op jou toestel. WhatsApp is ’n eksterne diens. Opsionele omskakelingstellings bly op hierdie toestel en kan uitgevee of afgeskakel word.">Concepts, calculations and HTML checks stay on this page. Sending a concept to the quote form uses temporary storage in this tab. Downloads stay on your device. WhatsApp is an external service. Optional conversion counts stay on this device and can be cleared or disabled.</p>
 <p data-af="Kontak prime8pixels via die webwerf se WhatsApp-skakel vir privaatheidsnavrae of versoeke oor inligting wat jy gedeel het.">Use the site's WhatsApp contact for privacy enquiries or requests about information you shared.</p>
 </section>
 </div>
 </main>
-<footer><a href="./">prime8pixels</a><p>BORING WEBSITES SUCK.</p></footer>
+<footer><a href="./" data-home="">prime8pixels</a><p>BORING WEBSITES SUCK.</p></footer>
 </body></html>

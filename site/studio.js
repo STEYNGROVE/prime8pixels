@@ -1,5 +1,5 @@
 const byId = id => document.getElementById(id);
-let af = false;
+let af = isAfrikaans;
 const message = (en, afr) => af ? afr : en;
 const presets = {
   service: ['Fieldwork Studio', 'Make your next project happen', 'Tell us what you want to build and we’ll scope the work.', 'Request an estimate',
@@ -94,7 +94,7 @@ byId('concept-quote').addEventListener('click', () => {
     byId('preview-status').textContent = message('Tab storage is unavailable. Download the concept to keep it.', 'Oortjieberging is onbeskikbaar. Laai die konsep af om dit te behou.');
     return;
   }
-  location.href = './#quote';
+  location.href = (af ? '/af/' : '/') + '#quote';
 });
 
 function updatePalette() {
@@ -170,15 +170,22 @@ function showWorkflow() {
 }
 byId('automation-run').addEventListener('click', showWorkflow);
 
-const translations = [...document.querySelectorAll('[data-af]')].map(node => [node, node.textContent]);
+const translations = [...document.querySelectorAll('[data-af]')].map(node => [node, node.dataset.en || node.textContent]);
 const mascot = document.querySelector('.mascot');
-const mascotAlt = mascot.alt;
+const mascotAlt = 'prime8pixels neon monkey mascot';
 byId('language').addEventListener('click', event => {
   const preset = presets[byId('industry').value];
   const prior = af ? [preset[0], ...preset.slice(4)] : preset.slice(0, 4);
   const isPreset = conceptValues().every((value, index) => value === prior[index]);
   af = !af;
+  storeLanguage(af ? 'af' : 'en');
   document.documentElement.lang = af ? 'af-ZA' : 'en-ZA';
+  document.querySelector('header nav').setAttribute('aria-label', message('Studio', 'Ateljee'));
+  for (const link of document.querySelectorAll('[data-home]')) {
+    link.href = (af ? '/af/' : '/') + (link.dataset.home || '');
+  }
+  const pathname = location.pathname.endsWith('.html') ? 'studio.html' : 'studio';
+  history.replaceState(null, '', (af ? '/af/' : '/') + pathname + location.hash);
   event.currentTarget.textContent = af ? 'English' : 'Afrikaans';
   event.currentTarget.lang = af ? 'en' : 'af';
   translations.forEach(([node, en]) => { node.textContent = message(en, node.dataset.af); });
@@ -219,7 +226,7 @@ bindLocalSpeech(byId('concept-speak'), conceptText);
 
 async function setupPrime() {
   try {
-    const response = await fetch('./api/prime');
+    const response = await fetch('/api/prime');
     if (!response.ok || !(await response.json()).enabled) return;
   } catch {
     return;
@@ -233,7 +240,7 @@ async function setupPrime() {
     const result = byId('prime-result');
     result.textContent = message('Contacting PRIME…', 'Koppel aan PRIME…');
     try {
-      const response = await fetch('./api/prime', {
+      const response = await fetch('/api/prime', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ task: byId('prime-task').value, prompt: byId('prime-question').value, consent: byId('prime-consent').checked, lang: af ? 'af' : 'en' }),
@@ -256,7 +263,7 @@ setupPrime();
 async function setupAccountFeatures() {
   let features;
   try {
-    const response = await fetch('./api/features');
+    const response = await fetch('/api/features');
     if (!response.ok) return;
     features = await response.json();
   } catch {
@@ -264,6 +271,8 @@ async function setupAccountFeatures() {
   }
   byId('portal').hidden = !features.portal;
   byId('updates').hidden = !features.crm;
+  byId('prospect-save').hidden = !features.prospects;
+  byId('prospect-auth').hidden = !features.prospects;
 }
 let portalRequest;
 byId('portal-clear').addEventListener('click', () => {
@@ -281,7 +290,7 @@ byId('portal-form').addEventListener('submit', async event => {
   byId('portal-token').value = '';
   results.replaceChildren();
   try {
-    const response = await fetch('./api/projects', {
+    const response = await fetch('/api/projects', {
       headers: { Authorization: 'Bearer ' + token },
       signal: controller.signal,
     });
@@ -301,7 +310,7 @@ byId('updates-form').addEventListener('submit', async event => {
   button.disabled = true;
   const status = byId('updates-status');
   try {
-    const response = await fetch('./api/leads', {
+    const response = await fetch('/api/leads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: byId('updates-email').value, consent: byId('updates-consent').checked, notice: '2026-11-infinity-x-email-opt-in' }),
@@ -316,3 +325,248 @@ byId('updates-form').addEventListener('submit', async event => {
   }
 });
 setupAccountFeatures();
+
+function bindDictation(button, field, status) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition || !window.isSecureContext) return;
+  button.hidden = false;
+  let active;
+  button.addEventListener('click', () => {
+    if (active) {
+      active.stop();
+      return;
+    }
+    const approved = window.confirm(message(
+      'Allow one short microphone session? Your browser may use its speech provider. prime8pixels receives only editable text when you choose to submit a question.',
+      'Laat een kort mikrofoonsessie toe? Jou blaaier kan sy spraakdiens gebruik. prime8pixels ontvang slegs redigeerbare teks as jy ’n vraag indien.'
+    ));
+    if (!approved) return;
+    const recognition = new Recognition();
+    let error = false;
+    recognition.lang = af ? 'af-ZA' : 'en-ZA';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    const timer = setTimeout(() => recognition.abort(), 12000);
+    const reset = () => {
+      clearTimeout(timer);
+      active = undefined;
+      button.textContent = field.id === 'prime-question'
+        ? message('Dictate question', 'Dikteer vraag') : message('Dictate headline', 'Dikteer opskrif');
+    };
+    recognition.onresult = event => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim();
+      if (!transcript) return;
+      field.value = transcript.slice(0, field.maxLength);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      status.textContent = message('Review the transcribed text before using it.', 'Hersien die getranskribeerde teks voordat jy dit gebruik.');
+    };
+    recognition.onerror = () => {
+      error = true;
+      status.textContent = message('Speech input is unavailable. Type instead.', 'Spraakinvoer is onbeskikbaar. Tik eerder.');
+    };
+    recognition.onend = () => {
+      if (!error && status.textContent === message('Listening…', 'Luister…')) {
+        status.textContent = message('Listening ended. You can type instead.', 'Die luistersessie het geëindig. Jy kan eerder tik.');
+      }
+      reset();
+    };
+    active = recognition;
+    try {
+      recognition.start();
+      button.textContent = message('Stop listening', 'Hou op luister');
+      status.textContent = message('Listening…', 'Luister…');
+    } catch {
+      reset();
+      status.textContent = message('Speech input is unavailable. Type instead.', 'Spraakinvoer is onbeskikbaar. Tik eerder.');
+    }
+  });
+  window.addEventListener('pagehide', () => active?.abort());
+}
+bindDictation(byId('concept-mic'), byId('concept-title'), byId('concept-mic-status'));
+bindDictation(byId('prime-mic'), byId('prime-question'), byId('prime-mic-status'));
+
+function renderAudit(report) {
+  const yn = value => value ? message('present', 'teenwoordig') : message('absent', 'afwesig');
+  const lines = [report.url];
+  if (report.source === 'edge') {
+    lines.push(
+      message('HTTP status: ', 'HTTP-status: ') + report.status,
+      message('Edge request to response headers: ', 'Randversoek tot antwoordkoppe: ') + report.headerMs + ' ms',
+      message('Redirects followed: ', 'Herverwysings gevolg: ') + report.redirects,
+      ...Object.entries(report.headers).map(([name, present]) => name + ': ' + yn(present))
+    );
+    if (report.html) {
+      const h = report.html;
+      lines.push(
+        message('HTML bytes inspected: ', 'HTML-grepe ondersoek: ') + report.bytes +
+          (report.truncated ? message(' (partial)', ' (gedeeltelik)') : ''),
+        message('Title elements: ', 'Titelelemente: ') + h.titles,
+        message('Meta description: ', 'Metabeskrywing: ') + yn(h.description),
+        message('Canonical link: ', 'Kanonieke skakel: ') + yn(h.canonical),
+        message('H1 elements: ', 'H1-elemente: ') + h.headings,
+        message('Images missing alt: ', 'Prente sonder alt: ') + h.missingAlt + ' / ' + h.images,
+        message('HTML language: ', 'HTML-taal: ') + yn(h.language),
+        message('Device-width viewport: ', 'Toestelwydte-viewport: ') + yn(h.viewport)
+      );
+    }
+    lines.push(message('One edge request. Timing and viewport checks do not measure browser rendering or field performance.', 'Een randversoek. Tyd en viewportkontroles meet nie blaaierweergawe of werklike gebruikersprestasie nie.'));
+  } else {
+    const labels = {
+      performance: message('Performance', 'Werkverrigting'), seo: 'SEO',
+      accessibility: message('Accessibility', 'Toeganklikheid'), 'best-practices': message('Best practices', 'Beste praktyke'),
+    };
+    lines.push(message('PageSpeed Insights mobile lab run', 'PageSpeed Insights se mobiele laboratoriumtoets'));
+    for (const [label, value] of Object.entries(report.scores)) lines.push(labels[label] + ': ' + value + '/100');
+    for (const [label, value] of Object.entries(report.metrics)) lines.push(label + ': ' + value.toFixed(2) + (label.endsWith('shift') ? '' : ' ms'));
+  }
+  byId('audit-result').textContent = lines.join('\n');
+}
+let auditReport;
+async function setupAudit() {
+  let features;
+  try {
+    const response = await fetch('/api/audit');
+    if (!response.ok) return;
+    features = await response.json();
+  } catch { return; }
+  if (!features.enabled) return;
+  const audit = byId('live-audit');
+  audit.hidden = false;
+  function updateScope() {
+    byId('audit-scope').textContent = features.external
+      ? message('prime8pixels and PIXELPUNK are checked directly. Other public URLs go to Google PageSpeed Insights.', 'prime8pixels en PIXELPUNK word direk getoets. Ander openbare URL’s gaan na Google PageSpeed Insights.')
+      : message('Live checks are available for prime8pixels.pages.dev and pixelpunk.pages.dev. For other sites, paste authorised HTML below.', 'Lewendige kontroles is beskikbaar vir prime8pixels.pages.dev en pixelpunk.pages.dev. Plak gemagtigde HTML hieronder vir ander webwerwe.');
+    if (auditReport) renderAudit(auditReport);
+  }
+  updateScope();
+  byId('language').addEventListener('click', updateScope);
+  audit.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = audit.querySelector('button');
+    const output = byId('audit-result');
+    auditReport = null;
+    button.disabled = true;
+    output.textContent = message('Measuring…', 'Meet tans…');
+    try {
+      const response = await fetch('/api/audit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: byId('audit-url').value, permission: byId('audit-permission').checked }),
+      });
+      if (response.status === 429) output.textContent = message('Daily audit limit reached.', 'Daaglikse toetslimiet bereik.');
+      else if (response.status === 422) output.textContent = message('This host is outside the currently supported live scope.', 'Hierdie gasheer val buite die huidige omvang van lewendige kontroles.');
+      else if (response.status === 400) output.textContent = message('Use an HTTPS page URL without credentials, a query or a fragment.', 'Gebruik ’n HTTPS-bladsy-URL sonder aanmeldbesonderhede, ’n navraag of ’n fragment.');
+      else if (!response.ok) throw new Error();
+      else {
+        auditReport = await response.json();
+        renderAudit(auditReport);
+      }
+    } catch {
+      output.textContent = message('The page could not be measured. No audit result was recorded.', 'Die bladsy kon nie gemeet word nie. Geen toetsuitslag is aangeteken nie.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+setupAudit();
+
+function reviewFields() {
+  return Object.fromEntries(['name', 'source', 'evidence', 'opportunity'].map(key => [key, byId('research-' + key).value.trim()]));
+}
+byId('qualify').addEventListener('submit', event => {
+  event.preventDefault();
+  const { name, source, evidence, opportunity } = reviewFields();
+  let url;
+  try { url = new URL(source); } catch { return; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !name || !evidence || !opportunity) {
+    byId('prospect-status').textContent = message('Enter a public HTTPS source and fill in each field.', 'Gee ’n openbare HTTPS-bron en voltooi elke veld.');
+    return;
+  }
+  byId('concept-name').value = name.slice(0, 60);
+  byId('concept-copy').value = opportunity.slice(0, 280);
+  renderConcept();
+  byId('outreach').value = message(
+    `For review and approval only\n\nHello ${name},\n\nWhile reviewing ${url.href}, I noted: ${evidence}\n\nOne idea to consider: ${opportunity}\n\nWould you be interested in reviewing a sample concept?\n\nprime8pixels`,
+    `Slegs vir hersiening en goedkeuring\n\nHallo ${name},\n\nToe ek ${url.href} nagegaan het, het ek die volgende opgemerk: ${evidence}\n\nEen idee om te oorweeg: ${opportunity}\n\nStel julle belang om ’n voorbeeldkonsep te sien?\n\nprime8pixels`
+  );
+  byId('outreach-label').hidden = false;
+  byId('prospect-status').textContent = message('The editable concept and outreach draft are ready for review.', 'Die redigeerbare konsep en konsepboodskap is gereed vir hersiening.');
+});
+
+async function setupDiscovery() {
+  const form = byId('discover');
+  try {
+    const response = await fetch('/api/discover');
+    if (!response.ok || !(await response.json()).enabled) return;
+  } catch { return; }
+  form.hidden = false;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    const status = byId('discover-status');
+    const results = byId('discover-results');
+    results.replaceChildren();
+    button.disabled = true;
+    status.textContent = message('Checking OpenStreetMap…', 'Gaan OpenStreetMap na…');
+    try {
+      const response = await fetch('/api/discover', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: byId('discover-category').value }),
+      });
+      if (response.status === 429) {
+        status.textContent = message('Daily lookup limit reached.', 'Daaglikse soeklimiet bereik.');
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const { entries } = await response.json();
+      status.textContent = entries.length ? message('OpenStreetMap matches. Verify each listing independently.', 'OpenStreetMap-resultate. Bevestig elke inskrywing onafhanklik.')
+        : message('No listings returned in this category and area.', 'Geen inskrywings in hierdie kategorie en gebied teruggestuur nie.');
+      for (const entry of entries) {
+        const row = document.createElement('li');
+        const select = document.createElement('button');
+        select.type = 'button';
+        select.textContent = entry.name;
+        select.addEventListener('click', () => {
+          byId('research-name').value = entry.name;
+          byId('research-source').value = entry.source;
+          byId('research-evidence').value = '';
+          byId('research-opportunity').value = '';
+          byId('research-reviewed').checked = false;
+          byId('research-evidence').focus();
+        });
+        const source = document.createElement('a');
+        source.href = entry.source;
+        source.textContent = message('Source', 'Bron');
+        const finding = document.createTextNode(entry.websiteListed
+          ? message(' · Website tag recorded · ', ' · Webwerfetiket aangeteken · ')
+          : message(' · Listing has no website tag · ', ' · Inskrywing het geen webwerfetiket nie · '));
+        row.append(select, finding, source);
+        results.append(row);
+      }
+    } catch {
+      status.textContent = message('The public source is unavailable. You can still record a verified source manually.', 'Die openbare bron is onbeskikbaar. Jy kan steeds ’n geverifieerde bron self aanteken.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+setupDiscovery();
+
+byId('prospect-save').addEventListener('click', async () => {
+  if (!byId('qualify').reportValidity()) return;
+  const status = byId('prospect-status');
+  const token = byId('prospect-token').value.trim();
+  byId('prospect-token').value = '';
+  try {
+    const response = await fetch('/api/prospects', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ ...reviewFields(), reviewed: byId('research-reviewed').checked }),
+    });
+    if (response.status === 409) status.textContent = message('This source is already in your CRM.', 'Hierdie bron is reeds in jou CRM.');
+    else if (response.status === 401) status.textContent = message('Enter a valid operator access code.', 'Gee ’n geldige operateurtoegangskode.');
+    else if (!response.ok) throw new Error();
+    else status.textContent = message('Reviewed prospect saved in your CRM.', 'Hersiene vooruitsig is in jou CRM gestoor.');
+  } catch {
+    status.textContent = message('The prospect could not be saved.', 'Die vooruitsig kon nie gestoor word nie.');
+  }
+});

@@ -27,7 +27,7 @@ export async function onRequestPost({ request, env }) {
       : 'Give short, practical recommendations for a small business.';
     const response = await fetch(endpoint, {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: 'Bearer ' + env.GROQ_API_KEY,

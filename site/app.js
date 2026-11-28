@@ -5,9 +5,9 @@ const packages = [
 ];
 
 const extras = [
-  { id: 'shop', label: 'Online store', price: 3500 },
-  { id: 'copy', label: 'Copywriting', price: 1200 },
-  { id: 'brand', label: 'Brand starter kit', price: 1800 },
+  { id: 'shop', label: localeText('Online store', 'Aanlyn winkel'), price: 3500 },
+  { id: 'copy', label: localeText('Copywriting', 'Kopieskryfwerk'), price: 1200 },
+  { id: 'brand', label: localeText('Brand starter kit', 'Handelsmerkbeginpakket'), price: 1800 },
 ];
 
 const packageSelect = document.querySelector('#package');
@@ -25,13 +25,13 @@ function updateQuote() {
   setup.textContent = money(total);
   monthly.textContent = money(selectedPackage.monthly);
   const quote = [
-    'Package: ' + packageSelect.selectedOptions[0].textContent,
-    'Extras: ' + (selectedExtras.map(extra => extra.label + ' (+' + money(extra.price) + ')').join(', ') || 'None'),
-    'Estimated once-off setup: ' + setup.textContent,
-    'Estimated monthly: ' + monthly.textContent,
+    localeText('Package: ', 'Pakket: ') + packageSelect.selectedOptions[0].textContent,
+    localeText('Extras: ', 'Byvoegings: ') + (selectedExtras.map(extra => extra.label + ' (+' + money(extra.price) + ')').join(', ') || localeText('None', 'Geen')),
+    localeText('Estimated once-off setup: ', 'Geskatte eenmalige opstelling: ') + setup.textContent,
+    localeText('Estimated monthly: ', 'Geskat per maand: ') + monthly.textContent,
   ];
   const message = [
-    'Hi prime8pixels! I’d like a written quote for this project.',
+    localeText('Hi prime8pixels! I’d like a written quote for this project.', 'Hallo prime8pixels! Ek wil graag ’n skriftelike kwotasie vir hierdie projek aanvra.'),
     '',
     ...quote,
   ].join('\n');
@@ -55,26 +55,31 @@ form.addEventListener('submit', event => {
   const quote = updateQuote();
   const fields = new FormData(form);
   const brief = [
-    'prime8pixels project brief',
+    localeText('prime8pixels project brief', 'prime8pixels-projekopdrag'),
     '',
-    'Name: ' + fields.get('name'),
-    'Email: ' + fields.get('email'),
-    'Business: ' + fields.get('business'),
+    localeText('Name: ', 'Naam: ') + fields.get('name'),
+    localeText('Email: ', 'E-pos: ') + fields.get('email'),
+    localeText('Business: ', 'Onderneming: ') + fields.get('business'),
     ...quote,
     '',
-    'Project details',
+    localeText('Project details', 'Projekbesonderhede'),
     fields.get('details'),
   ].join('\n');
 
-  const url = URL.createObjectURL(new Blob([brief], { type: 'text/plain;charset=utf-8' }));
+  downloadQuote('prime8pixels-project-brief.txt', brief);
+  recordConversion('brief');
+});
+
+function downloadQuote(filename, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'prime8pixels-project-brief.txt';
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+}
 
 form.querySelector('button').disabled = false;
 
@@ -88,4 +93,54 @@ try {
   }
 } catch {
   // The quote and brief also work with browser storage disabled.
+}
+
+const proposal = document.querySelector('#proposal');
+proposal.hidden = false;
+proposal.addEventListener('click', () => {
+  const scope = form.elements.namedItem('details').value.trim();
+  const content = [
+    localeText('prime8pixels preliminary website proposal', 'prime8pixels se voorlopige webwerfvoorstel'),
+    '',
+    ...updateQuote(),
+    '',
+    localeText('Proposed scope', 'Voorgestelde omvang'),
+    scope || localeText('Confirm project requirements with prime8pixels.', 'Bevestig projekvereistes met prime8pixels.'),
+    '',
+    localeText('Indicative estimate. Final scope and fees require written confirmation.', 'Riglynskatting. Finale omvang en fooie vereis skriftelike bevestiging.'),
+    'https://wa.me/27822835465',
+  ].join('\n');
+  downloadQuote('prime8pixels-proposal.txt', content);
+  recordConversion('proposal');
+});
+
+const conversion = document.querySelector('#conversion-consent');
+const clearEvents = document.querySelector('#conversion-clear');
+const consentKey = 'prime8pixels-conversion-consent';
+const countsKey = 'prime8pixels-conversion-counts';
+try { conversion.checked = localStorage.getItem(consentKey) === 'yes'; } catch {}
+clearEvents.hidden = !conversion.checked;
+conversion.addEventListener('change', () => {
+  try {
+    if (conversion.checked) localStorage.setItem(consentKey, 'yes');
+    else {
+      localStorage.removeItem(consentKey);
+      localStorage.removeItem(countsKey);
+    }
+  } catch {}
+  clearEvents.hidden = !conversion.checked;
+});
+clearEvents.addEventListener('click', () => {
+  try { localStorage.removeItem(countsKey); } catch {}
+});
+function recordConversion(event) {
+  if (!conversion.checked) return;
+  try {
+    const counts = JSON.parse(localStorage.getItem(countsKey) || '{}');
+    counts[event] = Math.min((Number(counts[event]) || 0) + 1, 10000);
+    localStorage.setItem(countsKey, JSON.stringify(counts));
+  } catch {}
+}
+for (const link of document.querySelectorAll('a[href^="https://wa.me/"]')) {
+  link.addEventListener('click', () => recordConversion(link === whatsappQuote ? 'quote' : 'enquiry'));
 }
