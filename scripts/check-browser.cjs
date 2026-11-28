@@ -302,7 +302,8 @@ async function verify() {
         const path=new URL(entry);
         assert.ok(path.pathname.startsWith(prefix+'/'));
         const response=await toolsPage.goto(entry);
-        assert.equal(response.status(),200);
+        if (response) assert.equal(response.status(),200);
+        assert.equal(toolsPage.url(),entry);
         assert.equal(await toolsPage.locator(path.hash).count(),1);
       }
     }

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "directory": "https://prime8pixels.pages.dev/modules",
+  "afrikaansDirectory": "https://prime8pixels.pages.dev/af/modules",
+  "modules": [
+    {
+      "id": "digital-doctor",
+      "url": "https://prime8pixels.pages.dev/studio#evidence",
+      "workspace": "https://prime8pixels.pages.dev/command?module=doctor#specialists",
+      "status": "partially_verified",
+      "scope": "Owned-site measurements and local HTML diagnostics are operational. Google lab reports require working provider authorization."
+    },
+    {
+      "id": "growth-engine",
+      "url": "https://prime8pixels.pages.dev/studio#growth",
+      "workspace": "https://prime8pixels.pages.dev/command?module=growth#specialists",
+      "status": "scenario_only",
+      "scope": "Calculates and exports projections from visitor-entered assumptions. No measured business growth is claimed."
+    },
+    {
+      "id": "quote-engine",
+      "url": "https://prime8pixels.pages.dev/#quote",
+      "workspace": "https://prime8pixels.pages.dev/command?module=quote#specialists",
+      "status": "verified_in_scope",
+      "scope": "Approved pricing, all 24 combinations in each language, downloadable estimates, WhatsApp drafts and protected handoff."
+    },
+    {
+      "id": "industry-worlds",
+      "url": "https://prime8pixels.pages.dev/studio#concept",
+      "workspace": "https://prime8pixels.pages.dev/command?module=industry#specialists",
+      "status": "demonstration_only",
+      "scope": "Example booking, cart and industry flows are simulations. Editable designs transfer into the real Factory."
+    },
+    {
+      "id": "client-portal",
+      "url": "https://prime8pixels.pages.dev/command#workspace-auth",
+      "workspace": "https://prime8pixels.pages.dev/command?module=portal#specialists",
+      "status": "verified_in_scope",
+      "scope": "Authenticated tenant visibility, shared records, quote approval and support submission. Real customer records were left untouched."
+    },
+    {
+      "id": "automation-lab",
+      "url": "https://prime8pixels.pages.dev/studio#automation",
+      "workspace": "https://prime8pixels.pages.dev/command?module=automation#specialists",
+      "status": "demonstration_only",
+      "scope": "Local routing simulation and downloadable review plan. Does not send messages or execute customer automations."
+    },
+    {
+      "id": "social-studio",
+      "url": "https://prime8pixels.pages.dev/factory#social",
+      "workspace": "https://prime8pixels.pages.dev/command?module=social#specialists",
+      "status": "verified_draft_tools",
+      "scope": "Eight editable export formats are covered. External publishing is outside the tested workflow."
+    },
+    {
+      "id": "business-launchpad",
+      "url": "https://prime8pixels.pages.dev/factory#main",
+      "workspace": "https://prime8pixels.pages.dev/command?module=launchpad#specialists",
+      "status": "partially_verified",
+      "scope": "Editable concepts, source export, quotations and delivery preparation are operational. Public customer deployment requires separate approval."
+    },
+    {
+      "id": "opportunity-radar",
+      "url": "https://prime8pixels.pages.dev/studio#acquisition",
+      "workspace": "https://prime8pixels.pages.dev/command?module=radar#specialists",
+      "status": "partially_verified",
+      "scope": "Evidence review, CSV, CRM qualification and regional snapshots are operational. Live providers and geographic coverage are limited."
+    }
+  ],
+  "specialists": {
+    "queue": "https://prime8pixels.pages.dev/command#specialists",
+    "execution": "Independent persisted jobs with bounded measurements, evidence lookups or Groq drafts. Acceptance is internal only.",
+    "verification": "Lifecycle tested with live isolated data and automated fixtures; no blanket live certification of every supported role.",
+    "publication": false,
+    "externalMessaging": false,
+    "financialTransactions": false
+  }
+}

@@ -22,6 +22,9 @@ export const specialists = {
   growth_strategy: ['growth','groq','Propose verifiable growth experiments and assumptions. Never invent results or calculate quoted fees.'],
 };
 
-export const modules = new Set(['doctor','growth','quote','industry','portal','automation','social','launchpad','radar']);
-export const robotOwnUrl = url => ['prime8pixels.pages.dev','pixelpunk.pages.dev'].includes(url?.hostname) &&
-  !url.pathname.startsWith('/api/') && !url.pathname.includes('/command');
+const publicPaths = new Set(['/','/af/','/studio','/af/studio','/factory','/af/factory',
+  '/modules','/af/modules','/regions','/af/regions']);
+export const robotOwnUrl = url => Boolean(url && (
+  (url.hostname==='prime8pixels.pages.dev' && publicPaths.has(url.pathname)) ||
+  (url.hostname==='pixelpunk.pages.dev' && url.pathname==='/')
+));
