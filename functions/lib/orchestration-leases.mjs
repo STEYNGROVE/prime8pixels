@@ -63,11 +63,28 @@ export async function claimTask(
             )
         )
         ${checks}
+      AND NOT EXISTS (
+        SELECT 1
+        FROM orchestration_dependency_ancestry a
+        WHERE a.tenant_id=t.tenant_id
+          AND a.run_id=t.run_id
+          AND a.task_id=t.id
+          AND NOT EXISTS (
+            SELECT 1
+            FROM orchestration_authorized_dependencies p
+            WHERE p.tenant_id=a.tenant_id
+              AND p.run_id=a.run_id
+              AND p.specialist=a.ancestor
+              AND p.approved_at<=?
+              AND p.approved_at>=?
+              AND p.expires_at>?
+          )
+      )
       RETURNING *
     `).bind(
       token,now+LEASE_SECONDS,now,
       task.id,tenant,runId,now,
-      ...parents.flatMap(parent=>[parent,now,now-7*86400,now])
+      ...parents.flatMap(parent=>[parent,now,now-7*86400,now]),now,now-7*86400,now
     ).first();
 
     if (row) return row;

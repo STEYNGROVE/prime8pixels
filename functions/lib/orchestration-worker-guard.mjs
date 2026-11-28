@@ -59,6 +59,23 @@ export async function authorizeSpecialistExecution(
       AND e.notes=?
       AND e.source IS ?
       AND (?=0 OR e.public_consent=1)
+      AND NOT EXISTS (
+        SELECT 1
+        FROM orchestration_dependency_ancestry a
+        WHERE a.tenant_id=e.tenant_id
+          AND a.run_id=e.run_id
+          AND a.task_id=?
+          AND NOT EXISTS (
+            SELECT 1
+            FROM orchestration_authorized_dependencies p
+            WHERE p.tenant_id=a.tenant_id
+              AND p.run_id=a.run_id
+              AND p.specialist=a.ancestor
+              AND p.approved_at<=?
+              AND p.approved_at>=?
+              AND p.expires_at>?
+          )
+      )
       AND r.state IN (
         'pending','running','review'
       )
@@ -66,7 +83,8 @@ export async function authorizeSpecialistExecution(
     job.tenant_id,link.run_id,
     job.specialist,now,now-7*86400,
     now,job.notes,job.source??null,
-    requiresConsent?1:0
+    requiresConsent?1:0,
+      link.id,now,now-7*86400,now
   ).first();
 
   return Boolean(approval);
