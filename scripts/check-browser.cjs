@@ -172,11 +172,20 @@ async function verify() {
     await page.locator('#research-source').fill('https://www.openstreetmap.org/node/1');
     await page.locator('#research-evidence').fill('Fixture observation');
     await page.locator('#research-opportunity').fill('Fixture improvement');
+    await page.locator('#research-kind').selectOption('catalogue');
     await page.locator('#research-reviewed').check();
     await page.locator('#qualify button[type=submit]').click();
     assert.match(await page.locator('#outreach').inputValue(), /Slegs vir hersiening en goedkeuring/);
     assert.equal(await page.locator('#concept-name').inputValue(), 'Fixture business');
     assert.equal(await page.locator('#concept-copy').inputValue(), 'Fixture improvement');
+    assert.match(await page.locator('#improvement-report').textContent(), /Aanbevole pakket: Business/);
+    const [report] = await Promise.all([page.waitForEvent('download'), page.locator('#download-report').click()]);
+    assert.match(await text(await report.createReadStream()), /Verifikasiedatum:/);
+    await page.locator('#report-quote').click();
+    await page.waitForURL(url => url.pathname === '/af/' && url.hash === '#quote');
+    assert.equal(await page.locator('#package').inputValue(), '1');
+    assert.equal(await page.locator('#shop').isChecked(), true);
+    assert.equal(await page.locator('#setup').textContent(), 'R8,000');
     console.log('24 Afrikaans quotes, multilingual SEO, local consent, proposals and reviewed outreach passed');
 
     const voice = await browser.newPage();

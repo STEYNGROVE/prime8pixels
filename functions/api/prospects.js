@@ -7,6 +7,7 @@ async function operator(request, db) {
   return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256 = ? AND role = 'operator' AND expires_at > ?")
     .bind(await digest(token), Math.floor(Date.now() / 1000)).first();
 }
+const kinds = ['website-unknown','outdated','mobile','booking','catalogue','seo','enquiry','automation'];
 const enabled = env => env.PROSPECTS_ENABLED === 'true' && env.STUDIO_DB;
 
 export async function onRequestGet({ request, env }) {
@@ -15,7 +16,7 @@ export async function onRequestGet({ request, env }) {
     const credential = await operator(request, env.STUDIO_DB);
     if (!credential) return json({ error: 'operator required' }, 401);
     const { results } = await env.STUDIO_DB.prepare(
-      'SELECT business_name, source_url, evidence, opportunity FROM prospects WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
+      'SELECT business_name, source_url, evidence, opportunity, kind, observed_at, confidence FROM prospects WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
     ).bind(credential.tenant_id).all();
     return json({ prospects: results });
   } catch {
@@ -33,12 +34,21 @@ export async function onRequestPost({ request, env }) {
   try {
     const credential = await operator(request, env.STUDIO_DB);
     if (!credential) return json({ error: 'operator required' }, 401);
+    const kind = kinds.includes(data.kind) ? data.kind : null;
+    const observed = typeof data.observedAt === 'string' ? data.observedAt : '';
+    const parsed = new Date(observed);
+    const confidence = ['directory', 'observed'].includes(data.confidence) ? data.confidence : null;
+    if ((data.kind !== undefined || data.observedAt !== undefined || data.confidence !== undefined) &&
+        (!kind || !confidence || !/^\d{4}-\d{2}-\d{2}$/.test(observed) ||
+         !Number.isFinite(+parsed) || parsed.toISOString().slice(0, 10) !== observed || +parsed > Date.now())) {
+      return json({ error: 'invalid evidence' }, 400);
+    }
     source.pathname = source.pathname.replace(/\/+$/, '') || '/';
     const record = await env.STUDIO_DB.prepare(`
-      INSERT INTO prospects (id, tenant_id, source_url, business_name, evidence, opportunity, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO prospects (id, tenant_id, source_url, business_name, evidence, opportunity, created_at, kind, observed_at, confidence)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (tenant_id, source_url) DO NOTHING RETURNING id
-    `).bind(crypto.randomUUID(), credential.tenant_id, source.href, ...fields, Math.floor(Date.now() / 1000)).first();
+    `).bind(crypto.randomUUID(), credential.tenant_id, source.href, ...fields, Math.floor(Date.now() / 1000), kind, kind ? observed : null, confidence).first();
     return json({ saved: Boolean(record) }, record ? 201 : 409);
   } catch {
     return json({ error: 'unavailable' }, 503);

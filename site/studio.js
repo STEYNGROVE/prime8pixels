@@ -447,6 +447,7 @@ async function setupAudit() {
     const button = audit.querySelector('button');
     const output = byId('audit-result');
     auditReport = null;
+    dispatchEvent(new CustomEvent('studio:audit', { detail: null }));
     button.disabled = true;
     output.textContent = message('Measuring…', 'Meet tans…');
     try {
@@ -461,6 +462,7 @@ async function setupAudit() {
       else {
         auditReport = await response.json();
         renderAudit(auditReport);
+        dispatchEvent(new CustomEvent('studio:audit', { detail: auditReport }));
       }
     } catch {
       output.textContent = message('The page could not be measured. No audit result was recorded.', 'Die bladsy kon nie gemeet word nie. Geen toetsuitslag is aangeteken nie.');
@@ -492,6 +494,7 @@ byId('qualify').addEventListener('submit', event => {
   );
   byId('outreach-label').hidden = false;
   byId('prospect-status').textContent = message('The editable concept and outreach draft are ready for review.', 'Die redigeerbare konsep en konsepboodskap is gereed vir hersiening.');
+  dispatchEvent(new CustomEvent('studio:review', { detail: { name, source: url.href, evidence, opportunity } }));
 });
 
 async function setupDiscovery() {
@@ -519,9 +522,12 @@ async function setupDiscovery() {
         return;
       }
       if (!response.ok) throw new Error();
-      const { entries } = await response.json();
+      const { entries, mode, verifiedAt } = await response.json();
       status.textContent = entries.length ? message('OpenStreetMap matches. Verify each listing independently.', 'OpenStreetMap-resultate. Bevestig elke inskrywing onafhanklik.')
         : message('No listings returned in this category and area.', 'Geen inskrywings in hierdie kategorie en gebied teruggestuur nie.');
+      const sourceLabel = mode === 'regional' ? message('Central Bethlehem OSM extract', 'OSM-uittreksel vir sentraal-Bethlehem') :
+        mode === 'live' ? message('Live provider', 'Lewendige verskaffer') : message('Cached provider results', 'Gebergde verskafferresultate');
+      status.textContent += ' · ' + sourceLabel + ' · ' + new Date(verifiedAt * 1000).toISOString().slice(0, 10);
       for (const entry of entries) {
         const row = document.createElement('li');
         const select = document.createElement('button');
@@ -533,6 +539,7 @@ async function setupDiscovery() {
           byId('research-evidence').value = '';
           byId('research-opportunity').value = '';
           byId('research-reviewed').checked = false;
+          dispatchEvent(new CustomEvent('studio:directory', { detail: { entry, verifiedAt } }));
           byId('research-evidence').focus();
         });
         const source = document.createElement('a');
@@ -561,7 +568,9 @@ byId('prospect-save').addEventListener('click', async () => {
   try {
     const response = await fetch('/api/prospects', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ ...reviewFields(), reviewed: byId('research-reviewed').checked }),
+      body: JSON.stringify({ ...reviewFields(), reviewed: byId('research-reviewed').checked,
+        kind: byId('research-kind').value, observedAt: byId('research-date').value,
+        confidence: byId('research-confidence').value === 'measured' ? 'observed' : byId('research-confidence').value }),
     });
     if (response.status === 409) status.textContent = message('This source is already in your CRM.', 'Hierdie bron is reeds in jou CRM.');
     else if (response.status === 401) status.textContent = message('Enter a valid operator access code.', 'Gee ’n geldige operateurtoegangskode.');
@@ -581,7 +590,7 @@ byId('prospect-list').addEventListener('click', async () => {
     const response = await fetch('/api/prospects', { headers: { Authorization: 'Bearer ' + token } });
     if (!response.ok) throw new Error();
     const { prospects } = await response.json();
-    list(byId('prospect-records'), prospects.map(row => [row.business_name, row.source_url, row.evidence, row.opportunity].join(' · ')));
+    list(byId('prospect-records'), prospects.map(row => [row.business_name, row.source_url, row.evidence, row.opportunity, row.observed_at, row.confidence].filter(Boolean).join(' · ')));
     status.textContent = prospects.length ? message('Saved prospects loaded.', 'Gestoorde vooruitsigte is gelaai.')
       : message('There are no saved prospects for this operator.', 'Daar is geen gestoorde vooruitsigte vir hierdie operateur nie.');
   } catch {

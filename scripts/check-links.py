@@ -7,7 +7,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 output = Path(sys.argv[1])
 base = "https://prime8pixels.pages.dev/"
 expected = {
-    "index.html", "i18n.js", "studio.html", "style.css", "studio.css", "app.js", "studio.js",
+    "index.html", "i18n.js", "opportunity.js", "opportunity-model.mjs", "studio.html", "style.css", "studio.css", "app.js", "studio.js",
     "prime8pixels-share.jpg", "mascot.webp", "404.html", "_headers", "favicon.ico",
     "robots.txt", "sitemap.xml", "_routes.json",
 }

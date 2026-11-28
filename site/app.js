@@ -85,6 +85,14 @@ form.querySelector('button').disabled = false;
 
 // A concept stays in this tab until the visitor chooses to share it.
 try {
+  const tailoring = sessionStorage.getItem('prime8pixels-tailoring');
+  if (tailoring) {
+    sessionStorage.removeItem('prime8pixels-tailoring');
+    const review = JSON.parse(tailoring);
+    if ([0, 1, 2].includes(review.packageIndex)) packageSelect.value = String(review.packageIndex);
+    if (review.needsShop === true) document.querySelector('#shop').checked = true;
+    updateQuote();
+  }
   const concept = sessionStorage.getItem('prime8pixels-concept');
   if (concept) {
     const details = form.elements.namedItem('details');

@@ -2,7 +2,7 @@ name: Check prime8pixels Pages build
 
 on:
   push:
-    branches: [main, infinity-x, infinity-x-final]
+    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience]
   workflow_dispatch:
 
 concurrency:
@@ -38,7 +38,7 @@ jobs:
           import gzip
           from pathlib import Path
           root = Path("cloudflare-dist")
-          files = ["studio.html", "studio.js", "studio.css", "style.css", "mascot.webp"]
+          files = ["studio.html", "studio.js", "studio.css", "opportunity.js", "opportunity-model.mjs", "style.css", "mascot.webp"]
           size = sum(len(gzip.compress((root / name).read_bytes())) for name in files)
           print(f"Studio local asset transfer budget: {size} bytes (gzip), limit 130000")
           assert size <= 130000

@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="./studio.css">
 <script defer src="./i18n.js"></script>
 <script defer src="./studio.js"></script>
+<script type="module" src="/opportunity.js"></script>
 </head>
 <body class="studio">
 <a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
@@ -75,6 +76,7 @@
 <p id="audit-scope"></p><button type="submit" data-af="Kontroleer lewendige bladsy">Check live page</button>
 </form>
 <output id="audit-result" aria-live="polite"></output>
+<div id="audit-opportunities" class="tools" hidden></div>
 <form id="diagnostics"><label><span data-af="HTML-bronkode">HTML source</span><textarea id="source" rows="4" required maxlength="100000"></textarea></label>
 <button type="submit" data-af="Kontroleer bronkode">Check source</button></form>
 <ul id="findings" aria-live="polite"></ul>
@@ -91,7 +93,7 @@
 <h2>PRIME</h2>
 <p data-af="Besigheidsadvies en bemarkingskonsepte via Groq. Gebruik slegs ’n algemene beskrywing sonder persoonlike of vertroulike besonderhede.">Business advice and marketing drafts through Groq. Use a general description without personal or confidential details.</p>
 <form id="prime-form">
-<label><span data-af="Taak">Task</span><select id="prime-task"><option value="advice" data-af="Besigheidsadvies">Business advice</option><option value="content" data-af="Bemarkingskonsep">Marketing draft</option></select></label>
+<label><span data-af="Taak">Task</span><select id="prime-task"><option value="advice" data-af="Besigheidsadvies">Business advice</option><option value="content" data-af="Bemarkingskonsep">Marketing draft</option><option value="concept" data-af="Webwerfkonsep">Website concept</option><option value="proposal" data-af="Omvang vir voorstel">Proposal scope</option></select></label>
 <label><span data-af="Jou vraag">Your question</span><textarea id="prime-question" rows="4" required minlength="10" maxlength="800"></textarea></label>
 <label class="check"><input type="checkbox" id="prime-consent" required><span data-af="Ek stem in dat hierdie vraag aan Groq gestuur word.">I agree to send this question to Groq.</span></label>
 <div class="tools"><button type="button" id="prime-mic" hidden data-af="Dikteer vraag">Dictate question</button><button type="submit" data-af="Vra PRIME">Ask PRIME</button><button id="prime-speak" type="button" hidden data-af="Lees antwoord hardop">Read response aloud</button></div>
@@ -122,7 +124,25 @@
 </form>
 <p><a href="https://www.openstreetmap.org/#map=13/-28.232/28.305">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/copyright">ODbL</a></p>
 <p id="discover-status" role="status"></p><ul id="discover-results"></ul>
+<label><span data-af="Voer ’n gemagtigde CSV vir plaaslike hersiening in">Import an authorised CSV for local review</span><input id="research-csv" type="file" accept=".csv,text/csv" aria-describedby="csv-format"></label>
+<p id="csv-format" data-af="Maksimum 50 rye. Kolomme: name,source,evidence,opportunity. Hersien elke inskrywing voordat jy dit gebruik.">Maximum 50 rows. Columns: name,source,evidence,opportunity. Review each entry before use.</p>
+<ul id="csv-rows"></ul><p id="csv-status" role="status"></p>
 <form id="qualify">
+<label><span data-af="Geleentheidstipe">Opportunity type</span><select id="research-kind">
+<option value="website-unknown" data-af="Geen webwerf in die nagegane bron nie">No website in the reviewed source</option>
+<option value="outdated" data-af="Verouderde inhoud">Outdated content</option>
+<option value="mobile" data-af="Mobiele bruikbaarheid">Mobile usability</option>
+<option value="booking" data-af="Besprekingsvloei">Booking flow</option>
+<option value="catalogue" data-af="Aanlyn katalogus">Online catalogue</option>
+<option value="seo" data-af="Soekenjinsigbaarheid">Search visibility</option>
+<option value="enquiry" data-af="Kliëntenavrae">Customer enquiries</option>
+<option value="automation" data-af="Herhalende handwerk">Repetitive manual work</option>
+</select></label>
+<label><span data-af="Datum van verifikasie">Verification date</span><input id="research-date" type="date" required></label>
+<label><span data-af="Betroubaarheid van bevinding">Finding confidence</span><select id="research-confidence">
+<option value="directory" data-af="Gidsvermelding">Directory evidence</option>
+<option value="observed" data-af="Self nagegaan">Manually observed</option>
+<option value="measured" hidden data-af="Gemeet in die webwerftoets">Measured in the website audit</option></select></label>
 <label><span data-af="Ondernemingsnaam">Business name</span><input id="research-name" maxlength="100" required></label>
 <label><span data-af="Openbare bron (HTTPS)">Public source (HTTPS)</span><input id="research-source" type="url" maxlength="1000" required></label>
 <label><span data-af="Geverifieerde waarneming">Verified observation</span><textarea id="research-evidence" maxlength="600" required></textarea></label>
@@ -131,12 +151,22 @@
 <div class="tools"><button type="submit" data-af="Berei konsep en konsepboodskap voor">Prepare concept and outreach draft</button><button id="prospect-save" type="button" hidden data-af="Stoor in CRM">Save in CRM</button><button id="prospect-list" type="button" hidden data-af="Wys CRM-inskrywings">View saved prospects</button></div>
 </form>
 <label id="prospect-auth" hidden><span data-af="Operateur se toegangskode">Operator access code</span><input id="prospect-token" type="password" maxlength="64" autocomplete="off"></label>
-<p id="prospect-status" role="status"></p><ul id="prospect-records" aria-live="polite"></ul>
+<p id="prospect-status" role="status"></p>
+<output id="improvement-report" aria-live="polite"></output>
+<div class="tools" id="report-tools" hidden><button id="download-report" type="button" data-af="Laai verbeteringsverslag af">Download improvement report</button>
+<button id="report-quote" type="button" data-af="Maak pasgemaakte kwotasie oop">Open tailored quote</button></div><ul id="prospect-records" aria-live="polite"></ul>
 <label id="outreach-label" hidden><span data-af="Konsepboodskap vir menslike goedkeuring">Draft for human approval</span><textarea id="outreach" rows="6"></textarea></label>
 </section>
 <section class="panel wide" id="privacy">
 <h2 data-af="Privaatheid">Privacy</h2>
 <p data-af="Konsepte, berekeninge en HTML-kontroles bly op hierdie bladsy. As jy ’n konsep na die kwotasie oordra, bly dit tydelik in dieselfde oortjie. Aflaaie bly op jou toestel. WhatsApp is ’n eksterne diens. As jy instem, stuur die webwerf slegs die soort omskakeling vir daaglikse totale. Dit hou geen gebeurtenisse per besoeker nie. Wanneer jy toestemming intrek, stop verdere deling en word plaaslike tellings uitgevee.">Concepts, calculations and HTML checks stay on this page. Sending a concept to the quote form uses temporary storage in this tab. Downloads stay on your device. WhatsApp is an external service. If you opt in, the site sends only the type of conversion for daily totals. It keeps no per-visitor events. Stopping consent ends future sharing and clears local counts.</p>
+<form id="marketing-privacy" hidden>
+<p data-af="Gebruik die privaatheidskode wat by geverifieerde toestemming uitgereik is. Kansellasie stop e-posbemarking en behou ’n beperkte onderdrukkingsvingerafdruk. Vir ander privaatheidsversoeke, kontak ons op WhatsApp.">Use the privacy code issued with verified consent. Unsubscribing stops email marketing and retains a limited suppression fingerprint. For other privacy requests, contact us on WhatsApp.</p>
+<label><span data-af="Privaatheidskode">Privacy code</span><input id="marketing-code" type="password" pattern="[0-9a-f]{64}" autocomplete="off" required></label>
+<label><span data-af="Versoek">Request</span><select id="marketing-action"><option value="withdraw" data-af="Teken uit">Unsubscribe</option><option value="delete" data-af="Vee bemarkingstoestemming uit">Delete marketing consent</option></select></label>
+<button type="submit" data-af="Dien versoek in">Submit request</button>
+<output id="marketing-result" aria-live="polite"></output>
+</form>
 <p data-af="Kontak prime8pixels via die webwerf se WhatsApp-skakel vir privaatheidsnavrae of versoeke oor inligting wat jy gedeel het.">Use the site's WhatsApp contact for privacy enquiries or requests about information you shared.</p>
 </section>
 </div>

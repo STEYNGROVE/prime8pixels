@@ -11,7 +11,7 @@ export async function onRequestPost({ request, env }) {
   const data = await readJson(request, 4096);
   const prompt = typeof data?.prompt === 'string' ? data.prompt.trim() : '';
   if (data?.consent !== true || prompt.length < 10 || prompt.length > 800 ||
-      !['advice', 'content'].includes(data.task) || !['en', 'af'].includes(data.lang)) {
+      !['advice', 'content', 'concept', 'proposal'].includes(data.task) || !['en', 'af'].includes(data.lang)) {
     return json({ error: 'invalid request' }, 400);
   }
   try {
@@ -22,9 +22,12 @@ export async function onRequestPost({ request, env }) {
     }
 
     const language = data.lang === 'af' ? 'Afrikaans' : 'English';
-    const objective = data.task === 'content'
-      ? 'Draft marketing copy. Mark facts that the customer must verify.'
-      : 'Give short, practical recommendations for a small business.';
+    const objective = {
+      advice: 'Give short, practical recommendations for a small business.',
+      content: 'Draft marketing copy. Mark facts that the customer must verify.',
+      concept: 'Draft a website concept using only supplied business facts. Label design ideas as proposals.',
+      proposal: 'Draft scope and review questions based on supplied evidence. Do not quote or calculate a price; the quote calculator handles pricing.',
+    }[data.task];
     const response = await fetch(endpoint, {
       method: 'POST',
       redirect: 'manual',

@@ -6,6 +6,10 @@ import * as portal from '../functions/api/projects.js';
 import * as leads from '../functions/api/leads.js';
 import * as conversion from '../functions/api/conversions.js';
 import * as prospects from '../functions/api/prospects.js';
+import * as marketing from '../functions/api/marketing.js';
+import * as maintenance from '../functions/api/maintenance.js';
+import { discover, nextDelay } from '../functions/lib/discovery.mjs';
+import { reviewCsv, fromAudit, qualify } from '../site/opportunity-model.mjs';
 import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
 
@@ -14,6 +18,7 @@ sql.exec('PRAGMA foreign_keys=on');
 sql.exec(readFileSync(new URL('../migrations/001-studio.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/002-acquisition.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/003-conversions.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/004-resilience.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -159,3 +164,51 @@ assert.equal((await track({ consent: true, event: 'other' })).status, 400);
 assert.equal((await track({ consent: true, event: 'proposal' })).status, 204);
 assert.deepEqual({ ...sql.prepare('SELECT event,count FROM conversion_totals').get() }, { event: 'proposal', count: 1 });
 console.log('Anonymous conversion aggregation and opt-in checks passed');
+
+const quoteReview = reviewCsv('name,source,evidence,opportunity\n"Fixture, One",https://prime8pixels.pages.dev/studio,Observed,Review\nDuplicate,https://prime8pixels.pages.dev/studio/,Old,Review\nUnsafe,javascript:alert(1),Observed,Review');
+assert.equal(quoteReview.length, 1);
+assert.equal(quoteReview[0].name, 'Fixture, One');
+assert.deepEqual(qualify('catalogue'), { packageIndex: 1, needsShop: true });
+assert.deepEqual(fromAudit({ source: 'edge', status: 200, truncated: false, html: { viewport: false, titles: 0, description: false } }),
+  [{ kind: 'mobile', indicator: 'viewport' }, { kind: 'seo', indicator: 'title' }]);
+assert.deepEqual(fromAudit({ source: 'edge', status: 200, truncated: true, html: {} }), []);
+assert.equal(nextDelay(1, 429, '600', now, 0), 600);
+
+const fetches = [];
+const fixtureListing = { type: 'node', id: 12, tags: { name: 'Fixture', website: 'https://prime8pixels.pages.dev' } };
+const discoveryEnv = { STUDIO_DB: db };
+const fallback = await discover(discoveryEnv, 'food', now, async url => {
+  fetches.push(new URL(url).hostname);
+  if (fetches.length === 1) return new Response(null, { status: 429, headers: { 'Retry-After': '600' } });
+  return Response.json({ elements: [fixtureListing, fixtureListing] });
+});
+assert.deepEqual(fetches, ['overpass-api.de', 'overpass.private.coffee']);
+assert.equal(fallback.provider, 'private-coffee');
+assert.equal(fallback.entries.length, 1);
+const cached = await discover(discoveryEnv, 'food', now + 10, () => assert.fail('Unexpected provider call'));
+assert.equal(cached.mode, 'cache');
+sql.prepare("INSERT INTO discovery_snapshots VALUES ('beauty','regional',?,?)")
+  .run(now, JSON.stringify({ provider: 'regional', entries: [] }));
+const imported = await discover(discoveryEnv, 'beauty', now + 10, () => assert.fail('Circuit should be open'));
+assert.equal(imported.mode, 'regional');
+assert.equal(imported.entries.length, 0);
+
+const privacyEnv = { ...env, MARKETING_PRIVACY_ENABLED: 'true', MARKETING_SUBJECT_KEY: 'test-only', MAINTENANCE_KEY: 'a'.repeat(64) };
+const privacyData = { email: 'test@example.com', verified: true, reference: 'test-approval', notice: '2026-11-marketing-email-verified-v1' };
+const privacy = (action, data, token) => marketing.onRequestPost({ env: privacyEnv, request: makeRequest('marketing', { data: { ...data, action }, token }) });
+assert.equal((await privacy('approve', privacyData, operator)).status, 409);
+assert.equal((await privacy('consent', privacyData, customer)).status, 401);
+const recorded = await privacy('consent', privacyData, operator);
+assert.equal(recorded.status, 201);
+const recoveryCode = (await recorded.json()).recoveryCode;
+assert.equal((await privacy('approve', privacyData, operator)).status, 200);
+assert.equal((await (await privacy('withdraw', { code: recoveryCode })).json()).completed, true);
+assert.equal((await (await privacy('withdraw', { code: recoveryCode })).json()).completed, false);
+assert.equal((await privacy('approve', privacyData, operator)).status, 409);
+assert.equal((await privacy('consent', privacyData, operator)).status, 409);
+const audit = await marketing.onRequestGet({ env: privacyEnv, request: makeRequest('marketing', { token: operator }) });
+assert.deepEqual(new Set((await audit.json()).events.map(row => row.action)), new Set(['consent', 'approve', 'withdraw']));
+const cleanup = token => maintenance.onRequestPost({ env: privacyEnv, request: makeRequest('maintenance', { token, method: 'POST' }) });
+assert.equal((await cleanup(customer)).status, 401);
+assert.equal((await cleanup(privacyEnv.MAINTENANCE_KEY)).status, 200);
+console.log('Provider failover, cache and breaker, CSV qualification, consent withdrawal, suppression, approval and maintenance passed');

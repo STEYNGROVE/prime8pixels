@@ -1,0 +1,31 @@
+# Infinity X operations
+
+## Discovery
+
+The public search is limited to selected Bethlehem categories, 5 requests per visitor and 50 overall per UTC day. Configure the order of the two approved public Overpass endpoints with `DISCOVERY_PROVIDERS`. The supported identifiers are `overpass-de` and `private-coffee`. An empty value disables live calls while retaining regional snapshots. Do not use a new endpoint without confirming its operating terms and geographic coverage.
+
+Each provider has a global D1 lease, a deadline, exponential backoff with jitter, and persisted status. Authorization or policy failures open the circuit for a day. A validated non-empty result is reused for an hour. The last known result can serve for up to seven days and a regional snapshot for 30 days. An empty regional snapshot means no matching records in that extract. It does not mean there are no businesses in Bethlehem.
+
+Use `python3 scripts/import-osm.py EXTRACT --source HTTPS_URL --as-of UTC_TIMESTAMP` for regional OpenStreetMap XML or a Geofabrik PBF with Osmium available. Use the acquisition time as the date. Import each returned category as `(category, 'regional', verifiedAt, serialized result)` into `discovery_snapshots`, with an upsert on `(category,kind)`. Review provenance, ODbL attribution, coverage and counts before replacing a snapshot. Do not upload the contributor metadata from the original file. CSV import in the studio is local. Only a reviewed row may be saved to an authenticated tenant.
+
+[OpenStreetMap attribution and ODbL](https://www.openstreetmap.org/copyright) · [Geofabrik South Africa](https://download.geofabrik.de/africa/south-africa/index.html)
+
+## Evidence and approvals
+
+The studio proposes mobile and SEO findings only from successful, complete, approved-host HTML audits. A missing directory tag is weak evidence and does not establish whether a website exists. Use independently verified observations for content age, bookings, catalogues, enquiries and process automation. Save the source, verification date and confidence with the opportunity. Packages and additions are calculated in the existing quote engine. The draft, report and proposal are review artefacts.
+
+## Marketing privacy
+
+The public privacy form uses the single-use code issued after verified consent is recorded. Without a code, contact prime8pixels through its existing privacy contact. Telephone numbers, message bodies and email addresses are not stored in the marketing evidence tables. The system stores a tenant- and purpose-bound fingerprint, a hash of the recovery code and an opaque proof reference. Keep the underlying permission evidence in the approved records system.
+
+An operator may POST JSON to `/api/marketing` with an operator bearer token and the site Origin. Use `action=consent`, `email`, `verified=true`, an opaque `reference` and `notice=2026-11-marketing-email-verified-v1` only after verifying affirmative permission. Provide the returned code through the authorised private workflow. Use `approve` with a draft reference to record approval after verifying consent. Use `operator-withdraw` or `operator-delete` after independently verifying the request. An authenticated GET returns the tenant's latest audit events. Approval never triggers delivery. Keep `CRM_ENABLED` disabled for the old self-enrolment path.
+
+Consent expires after 90 days. Audit events expire after 365 days. The daily authenticated maintenance job removes expired records and preserves suppression fingerprints to prevent recontact. The suppression key is durable. Plan key rotation against existing suppression records before changing it. Any future delivery integration requires a separate review of verified consent, suppression, withdrawal, retention and provider terms.
+
+[Information Regulator direct marketing guidance](https://inforegulator.org.za/guidance-notes/)
+
+## Monitoring and recovery
+
+The GitHub operations workflow checks the four production routes, security headers, unauthenticated CRM behaviour and feature flags, then runs the bounded retention endpoint. It uses a dedicated encrypted secret that can only invoke cleanup. Review failed runs in GitHub Actions. Overpass self-recovers after cooldown and falls back to verified snapshots. If an application release is unhealthy, restore the previous successful deployment in Cloudflare Pages and confirm the canonical pages over HTTPS.
+
+PRIME scopes for strategy, copy, concepts and proposals remain gated by the Groq credential and model. PRIME has no tools that can send messages, change CRM state, change infrastructure or approve records. Enable only after testing the selected model and verifying the intended service tier.

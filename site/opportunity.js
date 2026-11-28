@@ -1,0 +1,185 @@
+import { reviewCsv, qualify, fromAudit } from '/opportunity-model.mjs';
+
+const get = id => document.getElementById(id);
+const lang = (en, af) => document.documentElement.lang === 'af-ZA' ? af : en;
+const today = () => new Date().toISOString().slice(0, 10);
+const verification = get('research-date');
+verification.value = today();
+verification.max = verification.value;
+const confidence = get('research-confidence');
+const kind = get('research-kind');
+let measured;
+let prepared;
+let liveReport;
+
+function setReview(values) {
+  for (const [key, value] of Object.entries(values)) get('research-' + key).value = value;
+  get('research-reviewed').checked = false;
+}
+
+function resetMeasurement() {
+  measured = undefined;
+  confidence.querySelector('[value="measured"]').hidden = true;
+  if (confidence.value === 'measured') confidence.value = 'observed';
+}
+
+get('qualify').addEventListener('input', event => {
+  if (['research-source', 'research-evidence', 'research-date', 'research-kind'].includes(event.target.id)) resetMeasurement();
+});
+
+function indicators(report) {
+  return fromAudit(report).map(({ kind, indicator }) => ({
+    kind,
+    evidence: {
+      viewport: lang('The measured HTML contained no device-width viewport declaration. Browser layout still needs review.', 'Die gemete HTML het geen toestelwydte-viewport nie. Hersien die uitleg nog in ’n blaaier.'),
+      title: lang('The measured HTML contained no title element.', 'Die gemete HTML het geen titelelement bevat nie.'),
+      description: lang('The measured HTML contained no populated meta description.', 'Die gemete HTML het geen ingevulde metabeskrywing bevat nie.'),
+    }[indicator],
+    opportunity: kind === 'mobile' ? lang('Test the layout on a narrow screen and add an appropriate viewport.', 'Toets die uitleg op ’n smal skerm en voeg ’n gepaste viewport by.') :
+      lang('Review page metadata and update the title and description as needed.', 'Hersien die bladsy se metadata en werk die titel en beskrywing by soos nodig.'),
+  }));
+}
+
+function auditActions() {
+  const panel = get('audit-opportunities');
+  const findings = indicators(liveReport);
+  panel.hidden = !findings.length;
+  panel.replaceChildren(...findings.map(finding => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = (finding.kind === 'mobile' ? lang('Review mobile indicator', 'Hersien mobiele aanwyser') : lang('Review SEO indicator', 'Hersien SEO-aanwyser'));
+    button.addEventListener('click', () => {
+      confidence.querySelector('[value="measured"]').hidden = false;
+      measured = { ...finding, source: liveReport.url, date: today() };
+      setReview({ source: measured.source, evidence: measured.evidence, opportunity: finding.opportunity,
+        kind: finding.kind, date: measured.date, confidence: 'measured' });
+      get('research-name').focus();
+    });
+    return button;
+  }));
+}
+window.addEventListener('studio:audit', event => {
+  liveReport = event.detail;
+  resetMeasurement();
+  auditActions();
+});
+get('language').addEventListener('click', auditActions);
+
+window.addEventListener('studio:directory', event => {
+  resetMeasurement();
+  const { entry, verifiedAt } = event.detail;
+  setReview({
+    date: new Date(verifiedAt * 1000).toISOString().slice(0, 10),
+    confidence: 'directory',
+    kind: 'website-unknown',
+    evidence: entry.websiteListed ? '' :
+      lang('This OpenStreetMap record had no website tag at retrieval. This does not prove the business lacks a website.',
+        'Hierdie OpenStreetMap-rekord het geen webwerfetiket gehad toe dit verkry is nie. Dit bewys nie dat die onderneming geen webwerf het nie.'),
+  });
+});
+
+get('research-csv').addEventListener('change', async event => {
+  const output = get('csv-rows');
+  output.replaceChildren();
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 100000) throw Error('size');
+    const rows = reviewCsv(await file.text());
+    for (const row of rows) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = row.name;
+      button.addEventListener('click', () => {
+        resetMeasurement();
+        setReview({ ...row, date: today(), confidence: 'observed' });
+        get('research-date').focus();
+      });
+      item.append(button);
+      output.append(item);
+    }
+    get('csv-status').textContent = lang('Rows ready for review: ', 'Rye gereed vir hersiening: ') + rows.length;
+  } catch {
+    get('csv-status').textContent = lang('Use the listed CSV columns and file limits.', 'Gebruik die aangeduide CSV-kolomme en lêerperke.');
+  }
+});
+
+window.addEventListener('studio:review', ({ detail }) => {
+  const selected = confidence.value === 'measured' && measured ? 'measured' : confidence.value === 'directory' ? 'directory' : 'observed';
+  const packageNames = ['Starter', 'Business', 'Infinity'];
+  const recommendation = qualify(kind.value);
+  const assurance = {
+    directory: lang('Directory record only. Verify with the business before using the finding.', 'Slegs ’n gidsinskrywing. Bevestig die bevinding by die onderneming voordat jy dit gebruik.'),
+    observed: lang('Operator-reviewed observation. Confirm scope with the business.', 'Waarneming deur ’n operateur hersien. Bevestig die omvang by die onderneming.'),
+    measured: lang('Measured HTML indicator. A manual check may still be needed.', 'Gemete HTML-aanwyser. ’n Handmatige kontrole kan steeds nodig wees.'),
+  }[selected];
+  const report = [
+    lang('prime8pixels business improvement report', 'prime8pixels se besigheidsverbeteringsverslag'),
+    detail.name,
+    lang('Source: ', 'Bron: ') + detail.source,
+    lang('Verification date: ', 'Verifikasiedatum: ') + verification.value,
+    lang('Confidence: ', 'Betroubaarheid: ') + assurance,
+    lang('Observed evidence: ', 'Waargenome bewyse: ') + detail.evidence,
+    lang('Suggestion: ', 'Voorstel: ') + detail.opportunity,
+    lang('Recommended package: ', 'Aanbevole pakket: ') + packageNames[recommendation.packageIndex],
+    lang('Follow-up: Verify the source and the recipient’s consent before any outreach. Ask what the business wants to improve first.',
+      'Opvolg: Bevestig die bron en die ontvanger se toestemming voor enige uitreik. Vra wat die onderneming eerste wil verbeter.'),
+  ].join('\n');
+  prepared = { recommendation, report };
+  get('improvement-report').textContent = report;
+  get('report-tools').hidden = false;
+});
+
+get('download-report').addEventListener('click', () => {
+  if (!prepared) return;
+  const url = URL.createObjectURL(new Blob([prepared.report], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'prime8pixels-improvement-report.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+get('report-quote').addEventListener('click', () => {
+  if (!prepared) return;
+  try {
+    sessionStorage.setItem('prime8pixels-tailoring', JSON.stringify(prepared.recommendation));
+    sessionStorage.setItem('prime8pixels-concept', prepared.report);
+  } catch {
+    get('prospect-status').textContent = lang('Download the report to keep it. Browser storage is unavailable.', 'Laai die verslag af om dit te behou. Blaaierberging is onbeskikbaar.');
+    return;
+  }
+  location.href = lang('/#quote', '/af/#quote');
+});
+
+async function setupPrivacy() {
+  const route = '/api/marketing';
+  const form = get('marketing-privacy');
+  try {
+    const response = await fetch(route);
+    if (!response.ok || !(await response.json()).enabled) return;
+  } catch { return; }
+  form.hidden = false;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const result = get('marketing-result');
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      const response = await fetch(route, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: get('marketing-action').value, code: get('marketing-code').value }),
+      });
+      if (!response.ok) throw Error();
+      result.textContent = (await response.json()).completed
+        ? lang('Marketing consent removed.', 'Bemarkingstoestemming verwyder.')
+        : lang('No current consent matched. Contact us for assistance.', 'Geen geldige toestemming stem ooreen nie. Kontak ons vir hulp.');
+      form.reset();
+    } catch {
+      result.textContent = lang('Request unavailable. Try again or contact us.', 'Versoek onbeskikbaar. Probeer weer of kontak ons.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+setupPrivacy();
