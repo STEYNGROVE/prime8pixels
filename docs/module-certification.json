@@ -8,63 +8,73 @@
       "url": "https://prime8pixels.pages.dev/studio#evidence",
       "workspace": "https://prime8pixels.pages.dev/command?module=doctor#specialists",
       "status": "partially_verified",
-      "scope": "Owned-site measurements and local HTML diagnostics are operational. Google lab reports require working provider authorization."
+      "scope": "Owned-site measurements and local HTML diagnostics are operational. Google lab reports require working provider authorization.",
+      "commercialActivation": "Authorized owned-site measurement passed in the production acquisition workflow. Google PageSpeed returned 403 ACCESS_DENIED."
     },
     {
       "id": "growth-engine",
       "url": "https://prime8pixels.pages.dev/studio#growth",
       "workspace": "https://prime8pixels.pages.dev/command?module=growth#specialists",
       "status": "scenario_only",
-      "scope": "Calculates and exports projections from visitor-entered assumptions. No measured business growth is claimed."
+      "scope": "Calculates and exports projections from visitor-entered assumptions. No measured business growth is claimed.",
+      "commercialActivation": "The commercial dashboard reports recorded recurring revenue. The public growth simulator remains a forecast tool."
     },
     {
       "id": "quote-engine",
       "url": "https://prime8pixels.pages.dev/#quote",
       "workspace": "https://prime8pixels.pages.dev/command?module=quote#specialists",
       "status": "verified_in_scope",
-      "scope": "Approved pricing, all 24 combinations in each language, downloadable estimates, WhatsApp drafts and protected handoff."
+      "scope": "Approved pricing, all 24 combinations in each language, downloadable estimates, WhatsApp drafts and protected handoff.",
+      "commercialActivation": "The production synthetic Business quote passed current pricing, customer-only approval, onboarding and delivery preparation."
     },
     {
       "id": "industry-worlds",
       "url": "https://prime8pixels.pages.dev/studio#concept",
       "workspace": "https://prime8pixels.pages.dev/command?module=industry#specialists",
       "status": "demonstration_only",
-      "scope": "Example booking, cart and industry flows are simulations. Editable designs transfer into the real Factory."
+      "scope": "Example booking, cart and industry flows are simulations. Editable designs transfer into the real Factory.",
+      "commercialActivation": "The complete bilingual gallery contains twenty tested, editable sample websites with simulated customer-facing interactions.",
+      "gallery": "https://prime8pixels.pages.dev/demos"
     },
     {
       "id": "client-portal",
       "url": "https://prime8pixels.pages.dev/command#workspace-auth",
       "workspace": "https://prime8pixels.pages.dev/command?module=portal#specialists",
       "status": "verified_in_scope",
-      "scope": "Authenticated tenant visibility, shared records, quote approval and support submission. Real customer records were left untouched."
+      "scope": "Authenticated tenant visibility, shared records, quote approval and support submission. Real customer records were left untouched.",
+      "commercialActivation": "Production API verified customer-only quotation approval and operator denial. Delivery preparation passed on isolated synthetic records."
     },
     {
       "id": "automation-lab",
       "url": "https://prime8pixels.pages.dev/studio#automation",
       "workspace": "https://prime8pixels.pages.dev/command?module=automation#specialists",
       "status": "demonstration_only",
-      "scope": "Local routing simulation and downloadable review plan. Does not send messages or execute customer automations."
+      "scope": "Local routing simulation and downloadable review plan. Does not send messages or execute customer automations.",
+      "commercialActivation": "Public examples remain demonstrations. The private live scheduler imported 12 listings and supports bounded internal follow-ups."
     },
     {
       "id": "social-studio",
       "url": "https://prime8pixels.pages.dev/factory#social",
       "workspace": "https://prime8pixels.pages.dev/command?module=social#specialists",
       "status": "verified_draft_tools",
-      "scope": "Eight editable export formats are covered. External publishing is outside the tested workflow."
+      "scope": "Eight editable export formats are covered. External publishing is outside the tested workflow.",
+      "commercialActivation": "The marketing specialist produced a live Groq draft. Personalized acquisition drafts are reviewed in Command Centre. No automated delivery."
     },
     {
       "id": "business-launchpad",
       "url": "https://prime8pixels.pages.dev/factory#main",
       "workspace": "https://prime8pixels.pages.dev/command?module=launchpad#specialists",
       "status": "partially_verified",
-      "scope": "Editable concepts, source export, quotations and delivery preparation are operational. Public customer deployment requires separate approval."
+      "scope": "Editable concepts, source export, quotations and delivery preparation are operational. Public customer deployment requires separate approval.",
+      "commercialActivation": "Synthetic source verification, qualification, design review, quotation, client approval, onboarding and delivery preparation passed in production."
     },
     {
       "id": "opportunity-radar",
       "url": "https://prime8pixels.pages.dev/studio#acquisition",
       "workspace": "https://prime8pixels.pages.dev/command?module=radar#specialists",
       "status": "partially_verified",
-      "scope": "Evidence review, CSV, CRM qualification and regional snapshots are operational. Live providers and geographic coverage are limited."
+      "scope": "Evidence review, CSV, CRM qualification and regional snapshots are operational. Live providers and geographic coverage are limited.",
+      "commercialActivation": "Regional directory fallback is live with Bethlehem, Clarens and Fouriesburg coverage. Listings require verification. Local snapshots require source maintenance."
     }
   ],
   "specialists": {
@@ -98,5 +108,6 @@
       "customer support creation",
       "cross-tenant support visibility denied"
     ]
-  }
+  },
+  "commercialEvidence": "commercial-activation.json"
 }

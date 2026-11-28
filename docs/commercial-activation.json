@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 1,
+  "production": "https://prime8pixels.pages.dev",
+  "verifiedDeployment": {
+    "id": "750a112f-d4f6-4568-8f83-e85442b8c6b9",
+    "commit": "43e59dc5dd0f4c49906ab2033bbfe839d8242c58"
+  },
+  "demos": {
+    "count": 20,
+    "scope": "editable examples",
+    "english": "https://prime8pixels.pages.dev/demos",
+    "afrikaans": "https://prime8pixels.pages.dev/af/demos"
+  },
+  "commercialDashboard": "https://prime8pixels.pages.dev/command#commercial",
+  "moduleRegister": "module-certification.json",
+  "productionMaintenance": {
+    "imported": 12,
+    "followUps": 0,
+    "outboundEnabled": false
+  },
+  "directoryEvidence": {
+    "regional": [
+      {
+        "town": "Clarens",
+        "category": "accommodation",
+        "captured_at": 1795887254,
+        "listings": 21
+      },
+      {
+        "town": "Clarens",
+        "category": "beauty",
+        "captured_at": 1795887254,
+        "listings": 1
+      },
+      {
+        "town": "Clarens",
+        "category": "food",
+        "captured_at": 1795887254,
+        "listings": 16
+      },
+      {
+        "town": "Fouriesburg",
+        "category": "accommodation",
+        "captured_at": 1795887257,
+        "listings": 2
+      },
+      {
+        "town": "Fouriesburg",
+        "category": "beauty",
+        "captured_at": 1795887257,
+        "listings": 0
+      },
+      {
+        "town": "Fouriesburg",
+        "category": "food",
+        "captured_at": 1795887257,
+        "listings": 2
+      }
+    ],
+    "current": [
+      {
+        "town": "Bethlehem",
+        "listings": 5,
+        "verified": 0
+      },
+      {
+        "town": "Clarens",
+        "listings": 7,
+        "verified": 0
+      }
+    ],
+    "revenue": [
+      {
+        "cents": 0
+      }
+    ]
+  },
+  "discoveryRecoveryState": {
+    "scheduled": {
+      "COMMERCIAL_SCHEDULED": "True",
+      "DISCOVERY_SCHEDULED_REFRESH": "True",
+      "SPECIALISTS_SCHEDULED": "True"
+    },
+    "health": [
+      {
+        "provider": "overpass-de",
+        "next_attempt": 1795884666,
+        "failures": 5
+      },
+      {
+        "provider": "private-coffee",
+        "next_attempt": 1795884208,
+        "failures": 4
+      },
+      {
+        "provider": "scheduled-refresh",
+        "next_attempt": 1795910400,
+        "failures": 0
+      }
+    ]
+  },
+  "liveSpecialists": {
+    "passCount": 21,
+    "groqTotalTokensReported": 12685,
+    "individualRuns": [
+      {
+        "role": "business_discovery",
+        "mode": "discovery",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "source-snapshot",
+        "checkedAt": "2026-11-28T17:42:50.186771+00:00"
+      },
+      {
+        "role": "lead_verification",
+        "mode": "verification",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "operator-evidence",
+        "checkedAt": "2026-11-28T17:42:53.404161+00:00"
+      },
+      {
+        "role": "opportunity_scoring",
+        "mode": "qualification",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "recorded-qualification",
+        "checkedAt": "2026-11-28T17:42:56.378997+00:00"
+      },
+      {
+        "role": "website_diagnostics",
+        "mode": "audit",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "measurement",
+        "checkedAt": "2026-11-28T17:43:00.716753+00:00"
+      },
+      {
+        "role": "accessibility",
+        "mode": "audit",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "measurement",
+        "checkedAt": "2026-11-28T17:43:04.662463+00:00"
+      },
+      {
+        "role": "performance_optimization",
+        "mode": "audit",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "measurement",
+        "checkedAt": "2026-11-28T17:43:07.331874+00:00"
+      },
+      {
+        "role": "security_review",
+        "mode": "audit",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "measurement",
+        "checkedAt": "2026-11-28T17:43:10.017829+00:00"
+      },
+      {
+        "role": "quality_assurance",
+        "mode": "audit",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "measurement",
+        "checkedAt": "2026-11-28T17:43:12.811046+00:00"
+      },
+      {
+        "role": "competitor_research",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 902
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:43:17.165741+00:00"
+      },
+      {
+        "role": "website_architecture",
+        "mode": "groq",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 1098
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:43:33.366017+00:00"
+      },
+      {
+        "role": "ui_ux_design",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 993
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:43:47.783417+00:00"
+      },
+      {
+        "role": "frontend_engineering",
+        "mode": "groq",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 873
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:44:00.190575+00:00"
+      },
+      {
+        "role": "backend_engineering",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 896
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:44:11.292154+00:00"
+      },
+      {
+        "role": "brand_development",
+        "mode": "groq",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 977
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:44:26.346472+00:00"
+      },
+      {
+        "role": "copywriting",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 1166
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:44:39.317593+00:00"
+      },
+      {
+        "role": "seo_optimization",
+        "mode": "groq",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 1097
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:44:52.442333+00:00"
+      },
+      {
+        "role": "marketing_content",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 883
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:45:05.529128+00:00"
+      },
+      {
+        "role": "sales_proposals",
+        "mode": "groq",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 1014
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:45:23.046413+00:00"
+      },
+      {
+        "role": "customer_support",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 816
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:45:32.805442+00:00"
+      },
+      {
+        "role": "project_management",
+        "mode": "groq",
+        "language": "af",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 1225
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:45:48.498184+00:00"
+      },
+      {
+        "role": "growth_strategy",
+        "mode": "groq",
+        "language": "en",
+        "queueHttp": 201,
+        "runHttp": 200,
+        "usage": {
+          "totalTokens": 745
+        },
+        "status": "passed",
+        "acceptHttp": 200,
+        "resultType": "groq-draft",
+        "checkedAt": "2026-11-28T17:46:00.525647+00:00"
+      }
+    ]
+  },
+  "liveSyntheticJourney": {
+    "commercial:get:401": 401,
+    "commercial:get:200": 200,
+    "ownedAudit": "edge",
+    "sourceVerified": 201,
+    "duplicateVerification": 409,
+    "privateAddressRejected": 400,
+    "draftBeforeDesignRejected": 409,
+    "qualified": 200,
+    "designed": 200,
+    "firstImportCount": 12,
+    "delivery:advance:200": 200,
+    "quoted": 200,
+    "commercial:follow-ups:200": 200,
+    "crmFollowUpDeduplicated": true,
+    "commercial:draft:200": 200,
+    "commercial:accept-draft:409": 409,
+    "commercial:accept-draft:200": 200,
+    "delivery:advance:403": 403,
+    "operatorApprovalRejected": 403,
+    "approved": 200,
+    "onboarded": 200,
+    "delivery-ready": 200,
+    "checkedAt": "2026-11-28T17:44:58.548341+00:00"
+  },
+  "pageSpeed": {
+    "providerStatus": 403,
+    "providerReason": "ACCESS_DENIED",
+    "ownedSiteFallbackVerified": true
+  },
+  "ci": {
+    "commercialBranch": "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46172102159",
+    "operations": "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46171926893",
+    "providerSmoke": "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46172102184"
+  },
+  "incrementalInfrastructureCostZar": 0,
+  "costScope": "No paid plan, paid API activation or transaction was made during this release. Existing account billing was not independently reconciled."
+}
