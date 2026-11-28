@@ -143,6 +143,24 @@ export async function reconcileJobs(
                   orchestration_tasks.mode!='groq'
                   OR e.public_consent=1
                 )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM orchestration_dependency_ancestry a
+      WHERE a.tenant_id=orchestration_tasks.tenant_id
+        AND a.run_id=orchestration_tasks.run_id
+        AND a.task_id=orchestration_tasks.id
+        AND NOT EXISTS (
+          SELECT 1
+          FROM orchestration_authorized_dependencies p
+          WHERE p.tenant_id=a.tenant_id
+            AND p.run_id=a.run_id
+            AND p.specialist=a.ancestor
+            AND p.approved_at<=?
+            AND p.approved_at>=?
+            AND p.expires_at>?
+        )
+    )
+
             )
           )
         RETURNING id
@@ -153,7 +171,7 @@ export async function reconcileJobs(
         now,row.task_id,tenant,runId,
         row.task_state,row.job_id,
         row.job_id,tenant,state,
-        state,now,now-7*86400,now
+        state,now,now-7*86400,now,now,now-7*86400,now
       ),
 
       db.prepare(`

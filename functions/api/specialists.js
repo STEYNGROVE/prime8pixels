@@ -114,6 +114,24 @@ export async function onRequestPost({request,env}) {
                   t.mode!='groq'
                   OR e.public_consent=1
                 )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM orchestration_dependency_ancestry a
+      WHERE a.tenant_id=t.tenant_id
+        AND a.run_id=t.run_id
+        AND a.task_id=t.id
+        AND NOT EXISTS (
+          SELECT 1
+          FROM orchestration_authorized_dependencies p
+          WHERE p.tenant_id=a.tenant_id
+            AND p.run_id=a.run_id
+            AND p.specialist=a.ancestor
+            AND p.approved_at<=?
+            AND p.approved_at>=?
+            AND p.expires_at>?
+        )
+    )
+
             )
           )
         )
@@ -124,7 +142,7 @@ export async function onRequestPost({request,env}) {
         accept?1:0,
         env.ORCHESTRATION_ENABLED==='true' &&
         env.ORCHESTRATION_PAUSED!=='true'?1:0,
-        now,now-7*86400,now
+        now,now-7*86400,now,now,now-7*86400,now
       ),
       db.prepare("INSERT INTO specialist_events SELECT ?,?,?,'operator',? WHERE changes()=1")
         .bind(crypto.randomUUID(),data.id,state,now),

@@ -160,6 +160,24 @@ export async function runSpecialist(env,origin,tenant=null) {
                 AND (
                   ?=0 OR e.public_consent=1
                 )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM orchestration_dependency_ancestry a
+      WHERE a.tenant_id=t.tenant_id
+        AND a.run_id=t.run_id
+        AND a.task_id=t.id
+        AND NOT EXISTS (
+          SELECT 1
+          FROM orchestration_authorized_dependencies p
+          WHERE p.tenant_id=a.tenant_id
+            AND p.run_id=a.run_id
+            AND p.specialist=a.ancestor
+            AND p.approved_at<=?
+            AND p.approved_at>=?
+            AND p.expires_at>?
+        )
+    )
+
             )
           )
         )
@@ -167,7 +185,7 @@ export async function runSpecialist(env,origin,tenant=null) {
       .bind(state,result?JSON.stringify(result):null,failure??null,end,job.id,lease,end,
           orchestrationAllowed?1:0,
           end,end-7*86400,end,
-          specialists[job.specialist]?.[1]==='groq'?1:0
+          specialists[job.specialist]?.[1]==='groq'?1:0,end,end-7*86400,end
         ),
     db.prepare('INSERT INTO specialist_events SELECT ?,?,?,\'worker\',? WHERE changes()=1')
       .bind(crypto.randomUUID(),job.id,state,end),
