@@ -24,6 +24,7 @@ jobs:
       - run: |
           node tests/website-artifact.mjs
           node tests/website-specification.mjs
+          node --disable-warning=ExperimentalWarning tests/website-specification-store.mjs
           node --disable-warning=ExperimentalWarning tests/website-intelligence.mjs
           node --disable-warning=ExperimentalWarning tests/website-artifact-store.mjs
           node --disable-warning=ExperimentalWarning tests/website-artifact-authorization.mjs
