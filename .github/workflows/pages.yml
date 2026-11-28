@@ -2,11 +2,11 @@ name: Check prime8pixels Pages build
 
 on:
   push:
-    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience, infinity-x-launch, infinity-x-integration, infinity-x-certification, infinity-x-commercial]
+    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience, infinity-x-launch, infinity-x-integration, infinity-x-certification, infinity-x-commercial, infinity-x-autonomous-v2]
   workflow_dispatch:
 
 concurrency:
-  group: pages-checks
+  group: pages-checks-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -21,13 +21,7 @@ jobs:
         with:
           node-version: 24
       - run: node --disable-warning=ExperimentalWarning scripts/check-api.mjs
-      - run: |
-          node tests/website-artifact.mjs
-          node tests/website-specification.mjs
-          node --disable-warning=ExperimentalWarning tests/website-specification-store.mjs
-          node --disable-warning=ExperimentalWarning tests/website-intelligence.mjs
-          node --disable-warning=ExperimentalWarning tests/website-artifact-store.mjs
-          node --disable-warning=ExperimentalWarning tests/website-artifact-authorization.mjs
+      - run: node scripts/check-standalone.mjs
       - run: sh scripts/build-cloudflare.sh
       - run: npm install --no-save --package-lock=false playwright@1.65.1
       - run: npx playwright install --with-deps chromium

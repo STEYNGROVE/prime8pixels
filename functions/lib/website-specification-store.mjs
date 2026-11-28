@@ -85,3 +85,43 @@ export async function readSpecification(
   outboundEnabled:false
  };
 }
+
+export async function listSpecifications(db, tenant, runId) {
+ const {results} = await db.prepare(`
+  SELECT id,run_id,version,sha256,state,created_at,reviewed_at
+  FROM website_specifications WHERE tenant_id=? AND run_id=?
+  ORDER BY version DESC LIMIT 50
+ `).bind(tenant,runId).all();
+ return results ?? [];
+}
+
+export async function reviewSpecification(db, tenant, id, sha256, state, operatorRef) {
+ const current = await readSpecification(db,tenant,id);
+ if (!current) return null;
+ const expected = {approved:'review',rejected:'review',revoked:'approved'}[state];
+ if (!expected || current.state !== expected || current.sha256 !== sha256) {
+  throw Error('review-conflict');
+ }
+ return db.prepare(`
+  UPDATE website_specifications SET state=?,reviewed_by=?,reviewed_at=unixepoch()
+  WHERE tenant_id=? AND id=? AND sha256=? AND state=?
+  AND (? <> 'approved' OR EXISTS (
+   SELECT 1 FROM website_fresh_runs WHERE tenant_id=? AND run_id=?
+  ))
+  RETURNING id,state,sha256,reviewed_at
+ `).bind(state,operatorRef,tenant,id,sha256,expected,state,tenant,current.run_id).first()
+  .then(row => {
+   if (!row) throw Error('review-conflict');
+   return row;
+  });
+}
+
+export async function listSpecificationEvents(db,tenant,id) {
+ const {results} = await db.prepare(`
+  SELECT e.state,e.sha256,e.operator_ref,e.occurred_at
+  FROM website_specification_events e
+  JOIN website_specifications s ON s.id=e.specification_id
+  WHERE s.tenant_id=? AND s.id=? ORDER BY e.sequence
+ `).bind(tenant,id).all();
+ return results ?? [];
+}

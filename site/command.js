@@ -1,3 +1,4 @@
+import { setupWebsiteVault } from '/website-vault.js';
 import { extras as pricedExtras } from '/pricing.mjs';
 
 const get = id => document.getElementById(id);
@@ -20,6 +21,7 @@ let token;
 let snapshot;
 let editing;
 let sequence = 0;
+const vault = setupWebsiteVault(() => snapshot?.role === 'operator' ? token : null,t);
 
 function clearEditor() {
   editing = null;
@@ -54,6 +56,7 @@ function render(data) {
   get('workspace-records').hidden = false;
   get('workspace-edit').hidden = get('workspace-overview').hidden = !operator;
   get('workspace-logout').hidden = false;
+  get('website-vault').hidden = !operator;
   get('workspace-list').replaceChildren(...data.records.map(row => {
     const li = document.createElement('li');
     li.append(document.createTextNode([types[row.kind], row.title, states[row.state], row.due_date, row.description].filter(Boolean).join(' · ')));
@@ -121,6 +124,7 @@ function signOut() {
   sequence++;
   token = null;
   snapshot = null;
+  vault.reset();
   resetDelivery();
   resetSpecialists();
   clearCommercial();

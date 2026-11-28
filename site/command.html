@@ -27,6 +27,28 @@
 <label><span data-af="Verwagte maandelikse opbrengs per kliënt (R)">Expected monthly revenue per customer (R)</span><input id="forecast-customer" type="number" min="0" max="100000000" value="0"></label>
 <output id="forecast" aria-live="polite"></output>
 </section>
+<section class="launch-panel" id="website-vault" hidden>
+<h2 data-af="Privaat webwerfkluis">Private website vault</h2>
+<div class="launch-actions"><button id="vault-refresh" type="button" data-af="Laai voltooide werkvloeie">Load completed workflows</button></div>
+<label><span data-af="Werkvloei">Workflow</span><select id="vault-run" disabled></select></label>
+<div class="launch-actions"><button id="vault-create" type="button" disabled data-af="Skep spesifikasie">Create specification</button></div>
+<label><span data-af="Spesifikasieweergawe">Specification version</span><select id="vault-spec" disabled></select></label>
+<pre id="vault-details" class="vault-details" hidden></pre>
+<label><span data-af="Bevestig die presiese SHA-256-kontrolesom">Confirm the exact SHA-256 digest</span><input id="vault-hash" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" disabled></label>
+<div class="launch-actions">
+<button type="button" data-vault-action="approved" disabled data-af="Keur goed">Approve</button>
+<button type="button" data-vault-action="rejected" disabled data-af="Verwerp">Reject</button>
+<button type="button" data-vault-action="revoked" disabled data-af="Herroep">Revoke</button>
+<button type="button" data-vault-action="generate" disabled data-af="Genereer privaat HTML">Generate private HTML</button>
+</div>
+<label><span data-af="Privaat HTML-weergawe">Private HTML version</span><select id="vault-artifact" disabled></select></label>
+<div class="launch-actions">
+<button id="vault-preview" type="button" disabled data-af="Voorskou">Preview</button>
+<button id="vault-download" type="button" disabled data-af="Laai HTML af">Download HTML</button>
+</div>
+<iframe id="vault-frame" title="Private website preview" sandbox referrerpolicy="no-referrer" hidden></iframe>
+<output id="vault-status" aria-live="polite"></output>
+</section>
 <section class="launch-panel" id="delivery" hidden>
 <h2 data-af="Kliëntlewering">Customer delivery</h2>
 <p data-af="Behou bronbewyse, kwotasies en kliëntgoedkeuring in een vloei. ’n Afgehandelde voorbereiding publiseer geen webwerf nie.">Keep source evidence, quotes and customer approval in one workflow. Delivery preparation submits no website for publication.</p>

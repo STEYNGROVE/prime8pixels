@@ -438,6 +438,67 @@ assert.equal(fourth.version,4);
 
 console.log('FAILED REQUESTS PRESERVE VERSION: PASS');
 
+const vault = await import('../functions/api/website-vault.js');
+const {digest} = await import('../functions/lib/http.mjs');
+const operator = 'a'.repeat(64);
+const customer = 'b'.repeat(64);
+const outsider = 'c'.repeat(64);
+const credential = sql.prepare('INSERT INTO credentials VALUES (?,?,?,?)');
+credential.run(await digest(operator),tenant,'operator',now+600);
+credential.run(await digest(customer),tenant,'customer',now+600);
+credential.run(await digest(outsider),other,'operator',now+600);
+const origin = 'https://vault.example';
+const vaultRequest = (query, data, token=operator, requestOrigin=origin) => {
+ const headers = {Authorization:'Bearer '+token};
+ if (data) Object.assign(headers,{Origin:requestOrigin,'Content-Type':'application/json'});
+ return (data ? vault.onRequestPost : vault.onRequestGet)({
+  env:{...env,INFINITY_ENABLED:'true'},
+  request:new Request(origin+'/api/website-vault?'+query,{
+   headers, method:data ? 'POST' : 'GET', body:data && JSON.stringify(data)
+  })
+ });
+};
+const payload = action => ({action,id:fourth.id,sha256:fourth.sha256});
+assert.equal((await vaultRequest('view=runs',null,customer)).status,401);
+assert.equal((await vaultRequest('id='+fourth.id,null,outsider)).status,404);
+assert.equal((await (await vaultRequest('view=runs')).json()).runs[0].id,run.id);
+assert.equal((await (await vaultRequest('run='+run.id)).json()).specifications.length,4);
+assert.equal((await vaultRequest('',payload('generate'))).status,409);
+assert.equal((await vaultRequest('',payload('approved'),operator,'https://outside.example')).status,400);
+assert.equal((await vaultRequest('',{...payload('approved'),sha256:'0'.repeat(64)})).status,409);
+const expire = sql.prepare('UPDATE orchestration_evidence SET expires_at=? WHERE id=?');
+expire.run(now-1,approval.id);
+assert.equal((await vaultRequest('',payload('approved'))).status,409);
+expire.run(now+86400,approval.id);
+const reviews = await Promise.all([vaultRequest('',payload('approved')),vaultRequest('',payload('approved'))]);
+assert.deepEqual(reviews.map(response=>response.status).sort(),[200,409]);
+const detail = await (await vaultRequest('id='+fourth.id)).json();
+assert.equal(detail.events.length,1);
+assert.equal(detail.events[0].state,'approved');
+assert.notEqual(detail.events[0].operator_ref,operator);
+assert.notEqual(detail.events[0].operator_ref,await digest(operator));
+assert.throws(()=>sql.exec('DELETE FROM website_specification_events'),/immutable website review/);
+const generations = await Promise.all([vaultRequest('',payload('generate')),vaultRequest('',payload('generate'))]);
+assert.deepEqual(generations.map(response=>response.status),[200,200]);
+const [artifact,duplicate] = await Promise.all(generations.map(response=>response.json()));
+assert.equal(artifact.id,duplicate.id);
+assert.equal(artifact.specification_id,fourth.id);
+const preview = await vaultRequest('id='+artifact.id+'&view=preview');
+assert.equal(preview.status,200);
+assert.match(preview.headers.get('content-security-policy'),/sandbox/);
+assert.equal(await digest(await preview.text()),artifact.sha256);
+const download = await vaultRequest('id='+artifact.id+'&view=download');
+assert.match(download.headers.get('content-disposition'),/^attachment/);
+assert.equal((await vaultRequest('id='+artifact.id+'&view=preview',null,outsider)).status,404);
+expire.run(now-1,approval.id);
+assert.equal((await vaultRequest('',payload('generate'))).status,409);
+assert.equal((await vaultRequest('',payload('revoked'))).status,200);
+assert.equal((await vaultRequest('id='+artifact.id+'&view=download')).status,404);
+const history = await (await vaultRequest('id='+fourth.id)).json();
+assert.deepEqual(history.events.map(event=>event.state),['approved','revoked']);
+expire.run(now+86400,approval.id);
+console.log('AUTHENTICATED VAULT LIFECYCLE, TENANT ISOLATION AND CONCURRENT IDEMPOTENCE: PASS');
+
 // Deliberate corruption in disposable test database.
 
 sql.exec(`
