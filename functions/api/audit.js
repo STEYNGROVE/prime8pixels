@@ -133,10 +133,11 @@ export async function auditOwn(input, fetcher = fetch, Rewriter = HTMLRewriter) 
 async function auditPageSpeed(url, key) {
   const endpoint = new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
   endpoint.searchParams.set('url', url.href);
+  endpoint.searchParams.set('key', key);
   endpoint.searchParams.set('strategy', 'mobile');
   for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) endpoint.searchParams.append('category', category);
   const response = await fetch(endpoint.href, {
-    redirect: 'manual', signal: AbortSignal.timeout(22000), headers: { 'X-Goog-Api-Key': key },
+    redirect: 'manual', signal: AbortSignal.timeout(24000),
   });
   if (!response.ok) {
     await response.body?.cancel();
@@ -146,8 +147,9 @@ async function auditPageSpeed(url, key) {
   const destination = publicUrl(data?.finalDisplayedUrl || data?.finalUrl);
   if (!destination || destination.origin !== url.origin || data.runtimeError) throw new Error('redirect denied');
   const scores = Object.fromEntries(Object.entries(data.categories || {})
-    .filter(([name, item]) => ['performance', 'seo', 'accessibility', 'best-practices'].includes(name) && typeof item.score === 'number')
+    .filter(([name, item]) => ['performance', 'seo', 'accessibility', 'best-practices'].includes(name) && Number.isFinite(item.score) && item.score >= 0 && item.score <= 1)
     .map(([name, item]) => [name, Math.round(item.score * 100)]));
+  if (Object.keys(scores).length !== 4) throw new Error('missing categories');
   const metrics = {};
   for (const key of ['largest-contentful-paint', 'first-contentful-paint', 'total-blocking-time', 'cumulative-layout-shift']) {
     const value = data.audits?.[key]?.numericValue;
@@ -165,11 +167,15 @@ export async function onRequestPost({ request, env }) {
   const url = publicUrl(data?.url);
   if (!url || data?.permission !== true) return json({ error: 'invalid' }, 400);
   const owned = ownHosts.has(url.hostname);
-  if (!owned && !env.PAGESPEED_API_KEY) return json({ error: 'external unavailable' }, 422);
+  const lab = data.mode === 'lab' || !owned;
+  if (lab && !env.PAGESPEED_API_KEY) return json({ error: 'external unavailable' }, 422);
   try {
     if (!await takeQuota(env.STUDIO_DB, 'audit', Math.floor(Date.now() / 1000), 100, 86400,
       request.headers.get('CF-Connecting-IP'), env.QUOTA_SECRET, 8)) return json({ error: 'quota' }, 429);
-    return json(owned ? await auditOwn(url) : await auditPageSpeed(url, env.PAGESPEED_API_KEY));
+    if (!lab) return json(await auditOwn(url));
+    if (!await takeQuota(env.STUDIO_DB, 'pagespeed', Math.floor(Date.now()/1000), 20, 86400,
+      request.headers.get('CF-Connecting-IP'), env.QUOTA_SECRET, 3)) return json({ error:'quota' },429);
+    return json(await auditPageSpeed(url,env.PAGESPEED_API_KEY));
   } catch (error) {
     return json({ error: error.message === 'quota' ? 'quota' : 'unavailable' }, error.message === 'quota' ? 429 : 502);
   }

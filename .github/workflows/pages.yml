@@ -2,7 +2,7 @@ name: Check prime8pixels Pages build
 
 on:
   push:
-    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience, infinity-x-launch]
+    branches: [main, infinity-x, infinity-x-final, infinity-x-resilience, infinity-x-launch, infinity-x-integration]
   workflow_dispatch:
 
 concurrency:

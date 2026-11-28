@@ -246,14 +246,17 @@ async function setupPrime() {
       const response = await fetch('/api/prime', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task: byId('prime-task').value, prompt: byId('prime-question').value, consent: byId('prime-consent').checked, lang: af ? 'af' : 'en' }),
+        body: JSON.stringify({ task: byId('prime-task').value, prompt: byId('prime-question').value, consent: byId('prime-consent').checked, lang: af ? 'af' : 'en', format: 'structured' }),
       });
       if (response.status === 429) {
         result.textContent = message('Usage limit reached. Try later or use the studio tools.', 'Gebruikslimiet bereik. Probeer later of gebruik die ateljeegereedskap.');
         return;
       }
       if (!response.ok) throw new Error();
-      result.textContent = (await response.json()).answer;
+      const { draft } = await response.json();
+      const text = [draft.headline, draft.draft, ...draft.recommendations.map(item => '• ' + item)];
+      if (draft.assumptions.length) text.push(message('Assumptions to verify','Aannames om te bevestig') + ': ' + draft.assumptions.join(' · '));
+      result.textContent = text.join('\n\n');
     } catch {
       result.textContent = message('PRIME is unavailable. The studio tools still work locally.', 'PRIME is onbeskikbaar. Die ateljeegereedskap werk steeds plaaslik.');
     } finally {
@@ -441,6 +444,7 @@ async function setupAudit() {
   if (!features.enabled) return;
   const audit = byId('live-audit');
   audit.hidden = false;
+  byId('audit-provider').hidden = !features.external;
   function updateScope() {
     byId('audit-scope').textContent = features.external
       ? message('prime8pixels and PIXELPUNK are checked directly. Other public URLs go to Google PageSpeed Insights.', 'prime8pixels en PIXELPUNK word direk getoets. Ander openbare URL’s gaan na Google PageSpeed Insights.')
@@ -460,7 +464,7 @@ async function setupAudit() {
     try {
       const response = await fetch('/api/audit', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: byId('audit-url').value, permission: byId('audit-permission').checked }),
+        body: JSON.stringify({ url: byId('audit-url').value, permission: byId('audit-permission').checked, mode: byId('audit-mode').value }),
       });
       if (response.status === 429) output.textContent = message('Daily audit limit reached.', 'Daaglikse toetslimiet bereik.');
       else if (response.status === 422) output.textContent = message('This host is outside the currently supported live scope.', 'Hierdie gasheer val buite die huidige omvang van lewendige kontroles.');

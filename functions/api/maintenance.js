@@ -1,3 +1,4 @@
+import { discover, categories } from '../lib/discovery.mjs';
 import { digest, json } from '../lib/http.mjs';
 
 function sameDigest(a, b) {
@@ -23,7 +24,31 @@ export async function onRequestPost({ request, env }) {
     const { results: freshness } = await env.STUDIO_DB.prepare(
       "SELECT category,fetched_at FROM discovery_snapshots WHERE kind='regional' ORDER BY category"
     ).bind().all();
-    return json({ completed: true, removed: results.map(result => result.meta?.changes ?? 0), freshness });
+    let due = 0;
+    if (env.DELIVERY_ENABLED === 'true') {
+      const reviewed = await env.STUDIO_DB.batch([
+        env.STUDIO_DB.prepare(`INSERT INTO delivery_events
+          SELECT id || ':due:' || version,id,version,'follow-up-due','system','Review is due; no outreach was sent.',?
+          FROM delivery_workflows WHERE next_review_at<=? AND attention_at IS NULL
+          ORDER BY next_review_at LIMIT 25 ON CONFLICT DO NOTHING`).bind(now,now),
+        env.STUDIO_DB.prepare(`UPDATE delivery_workflows SET attention_at=? WHERE id IN
+          (SELECT id FROM delivery_workflows WHERE next_review_at<=? AND attention_at IS NULL ORDER BY next_review_at LIMIT 25)`).bind(now,now),
+      ]);
+      due = reviewed[1].meta?.changes ?? 0;
+    }
+    let refresh = null;
+    if (env.DISCOVERY_SCHEDULED_REFRESH === 'true' && env.DISCOVERY_ENABLED === 'true') {
+      const day = Math.floor(now/86400);
+      const category = Object.keys(categories)[day%Object.keys(categories).length];
+      const lease = await env.STUDIO_DB.prepare(`INSERT INTO discovery_health(provider,next_attempt)
+        VALUES ('scheduled-refresh',?) ON CONFLICT(provider) DO UPDATE SET next_attempt=excluded.next_attempt
+        WHERE discovery_health.next_attempt<=? RETURNING provider`).bind((day+1)*86400,now).first();
+      if (lease) {
+        try { refresh = { category, mode:(await discover(env,category,now))?.mode ?? 'unavailable' }; }
+        catch { refresh = { category, mode:'unavailable' }; }
+      }
+    }
+    return json({ completed: true, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

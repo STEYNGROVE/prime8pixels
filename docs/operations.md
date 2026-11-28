@@ -43,3 +43,13 @@ The website factory exports standalone static HTML. Scripts from visitor inputs 
 The controlled Lighthouse workflow measures the owned studio and factory, logs mobile lab scores, and runs on a weekly schedule. The daily production workflow monitors availability, headers and maintenance. Lab timing is a measurement under the runner's conditions.
 
 [Cloudflare D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+
+## Customer delivery workflow
+
+Start with an approved public source. An operator records dated evidence, qualifies the opportunity, reviews the editable design, and prepares the quote. A customer credential for the same tenant must accept that exact quote version. The operator then records onboarding and prepares delivery. Preparation creates a linked milestone and records the evidence. The workflow grants no publishing or outbound messaging permission.
+
+The score weights evidence type, days since verification and the operator's service-fit assessment. It is an internal prioritization heuristic. Quote amounts come from the shared pricing module. Use client-specific tenants and never put multiple unrelated customers in a tenant. The customer role sees shared workflow state and pricing, while the operator receives the evidence timeline.
+
+Daily maintenance marks up to 25 overdue reviews and attempts at most one scheduled Overpass refresh category per UTC day, rotating among the currently configured categories. It sends no follow-up message. Provider failures leave available verified snapshots in use within their freshness window.
+
+PRIME returns provider drafts with a locally validated data shape. It has no ability to approve, publish, transfer money, write CRM records, browse targets or send messages. Its Factory integration sends the entered business name, industry and public description only after opt-in. Use the deterministic calculator for authoritative prices.

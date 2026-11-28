@@ -41,10 +41,10 @@ export async function onRequestGet({ request, env }) {
     let providers = [], snapshots = [], usage = [];
     if (tenant === 'prime8pixels') {
       const summary = await db.batch([
-        db.prepare('SELECT provider,last_status,checked_at,next_attempt FROM discovery_health ORDER BY provider'),
+        db.prepare("SELECT provider,last_status,checked_at,next_attempt FROM discovery_health WHERE provider!='scheduled-refresh' ORDER BY provider").bind(),
         db.prepare('SELECT category,kind,fetched_at FROM discovery_snapshots ORDER BY kind,category'),
         db.prepare(`SELECT scope,hits FROM quota WHERE bucket=? AND scope IN
-          ('audit','prime','discover','conversions','privacy','prime-model')`).bind(Math.floor(Date.now()/86400000)*86400),
+          ('audit','prime','discover','conversions','privacy','prime-model','pagespeed')`).bind(Math.floor(Date.now()/86400000)*86400),
       ]);
       providers = summary[0].results;
       snapshots = summary[1].results;

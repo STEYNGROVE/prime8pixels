@@ -6,7 +6,7 @@
 <script type="module" src="/command.js"></script>
 </head>
 <body><a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
-<header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="mailto:prim8pixels777@gmail.com" data-af="Ondersteuning">Support</a></nav><a class="btn small" href="/af/command" data-switch lang="af">Afrikaans</a></header>
+<header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="/factory" data-local="/factory" data-af="Webwerfbouer">Factory</a><a href="mailto:prim8pixels777@gmail.com" data-af="Ondersteuning">Support</a></nav><a class="btn small" href="/af/command" data-switch lang="af">Afrikaans</a></header>
 <main class="launch" id="main" tabindex="-1">
 <section class="launch-intro"><p class="eyebrow">INFINITY X</p><h1 data-af="Privaat werkruimte">Private workspace</h1>
 <p data-af="Gebruik jou private toegangskode. Kliënte sien slegs die inskrywings wat met hul eie rekening gedeel is.">Use your private access code. Customers see only records shared with their own account.</p></section>
@@ -26,6 +26,36 @@
 <label><span data-af="Verwagte maandelikse koste (R)">Expected monthly cost (R)</span><input id="forecast-cost" type="number" min="0" max="100000000" value="0"></label>
 <label><span data-af="Verwagte maandelikse opbrengs per kliënt (R)">Expected monthly revenue per customer (R)</span><input id="forecast-customer" type="number" min="0" max="100000000" value="0"></label>
 <output id="forecast" aria-live="polite"></output>
+</section>
+<section class="launch-panel" id="delivery" hidden>
+<h2 data-af="Kliëntlewering">Customer delivery</h2>
+<p data-af="Behou bronbewyse, kwotasies en kliëntgoedkeuring in een vloei. ’n Afgehandelde voorbereiding publiseer geen webwerf nie.">Keep source evidence, quotes and customer approval in one workflow. Delivery preparation submits no website for publication.</p>
+<form id="delivery-create" hidden>
+<label><span data-af="Besigheid of projek">Business or project</span><input name="title" maxlength="100" required></label>
+<label><span data-af="Openbare bron-URL">Public source URL</span><input name="source" type="url" maxlength="1000" required></label>
+<button type="submit" class="btn small" data-af="Begin werkvloei">Start workflow</button>
+</form>
+<label><span data-af="Kies ’n werkvloei">Select a workflow</span><select id="delivery-list"></select></label>
+<output id="delivery-summary" aria-live="polite"></output>
+<form id="delivery-advance" hidden>
+<p id="delivery-action"></p>
+<label id="delivery-evidence"><span data-af="Bewyse of hersieningsnota">Evidence or review note</span><textarea name="evidence" maxlength="800"></textarea></label>
+<div id="delivery-source-review" hidden>
+<label><span data-af="Verifikasiedatum">Verification date</span><input name="date" type="date"></label>
+<label><span data-af="Bewysvlak">Evidence level</span><select name="confidence"><option value="directory" data-af="Gidsinskrywing">Directory entry</option><option value="observed" data-af="Waargeneem">Observed</option><option value="measured" data-af="Gemeet">Measured</option></select></label>
+<label class="launch-actions"><input name="fit" type="checkbox"><span data-af="Die behoefte pas ’n gelewerde diens">The need fits an offered service</span></label>
+</div>
+<div id="delivery-pricing" hidden>
+<label><span data-af="Pakket">Package</span><select name="plan"><option value="0">Starter</option><option value="1">Business</option><option value="2">Infinity</option></select></label>
+<label class="launch-actions"><input name="extras" value="shop" type="checkbox"><span data-af="Aanlynwinkel">Online store</span></label>
+<label class="launch-actions"><input name="extras" value="copy" type="checkbox"><span data-af="Kopieskryfwerk">Copywriting</span></label>
+<label class="launch-actions"><input name="extras" value="brand" type="checkbox"><span data-af="Handelsmerkbeginpakket">Brand starter kit</span></label>
+</div>
+<label class="launch-actions"><input name="confirm" type="checkbox" required><span data-af="Ek bevestig dié stap en bewyse">I confirm this step and its evidence</span></label>
+<button type="submit" class="btn small" data-af="Teken stap aan">Record step</button>
+</form>
+<output id="delivery-status" aria-live="polite"></output>
+<pre id="delivery-timeline"></pre>
 </section>
 <section class="launch-panel" id="workspace-records" hidden>
 <h2 data-af="Inskrywings">Records</h2>

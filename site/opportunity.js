@@ -141,6 +141,7 @@ window.addEventListener('studio:review', ({ detail }) => {
       'Opvolg: Bevestig die bron en die ontvanger se toestemming voor enige uitreik. Vra wat die onderneming eerste wil verbeter.'),
   ].join('\n');
   prepared = { recommendation, report };
+  try { sessionStorage.setItem('prime8pixels-delivery-draft',JSON.stringify({title:detail.name,source:detail.source})); } catch {}
   get('improvement-report').textContent = report;
   get('report-tools').hidden = false;
 });

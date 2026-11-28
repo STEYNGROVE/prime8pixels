@@ -126,6 +126,8 @@ get('factory-source').addEventListener('click', () => {
 get('factory-quote').addEventListener('click', () => {
   if (!active) return;
   try {
+    const project = JSON.parse(sessionStorage.getItem('prime8pixels-delivery-draft') || '{}');
+    sessionStorage.setItem('prime8pixels-delivery-draft', JSON.stringify({ ...project, title: active.business }));
     sessionStorage.setItem('prime8pixels-concept', [active.business, active.headline, active.summary, active.items].filter(Boolean).join('\n'));
   } catch {
     status.textContent = t('Tab storage is unavailable. Download the source to retain it.', 'Oortjieberging is onbeskikbaar. Laai die bron af om dit te behou.');
@@ -153,3 +155,38 @@ get('marketing-build').addEventListener('click', () => {
 get('marketing-export').addEventListener('click', () => {
   if (get('marketing-copy').value.trim()) download('prime8pixels-marketing-draft.txt', get('marketing-copy').value, 'text/plain;charset=utf-8');
 });
+
+async function setupPrimeDraft() {
+  try {
+    const statusResponse = await fetch('/api/prime');
+    if (!statusResponse.ok || !(await statusResponse.json()).enabled) return;
+  } catch { return; }
+  get('factory-ai').hidden = false;
+  get('factory-prime-link').hidden = false;
+  const button = get('factory-ai-draft');
+  button.addEventListener('click', async () => {
+    const { business, industry, summary } = description();
+    if (!get('factory-ai-consent').checked || !business.trim() || summary.trim().length < 8) {
+      status.textContent = t('Enter a public description and explicitly allow a PRIME draft.', 'Gee ’n openbare beskrywing en laat ’n PRIME-konsep uitdruklik toe.');
+      return;
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/prime', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({task:'concept',lang:af?'af':'en',format:'structured',consent:true,
+          prompt:`Business: ${business}. Industry: ${industry}. Public description: ${summary}`}),
+      });
+      if (!response.ok) throw Error();
+      const { draft } = await response.json();
+      form.elements.headline.value = draft.headline;
+      form.elements.summary.value = draft.draft.slice(0,320);
+      update();
+      status.textContent = t('PRIME draft. Review it and confirm these assumptions before use: ', 'PRIME-konsep. Hersien dit en bevestig dié aannames voor gebruik: ') +
+        (draft.assumptions.join(' · ') || t('Verify the facts in the draft.', 'Bevestig die feite in die konsep.'));
+    } catch {
+      status.textContent = t('PRIME is unavailable. The local template and export still work.', 'PRIME is onbeskikbaar. Die plaaslike sjabloon en aflaai werk steeds.');
+    } finally { button.disabled = false; }
+  });
+}
+setupPrimeDraft();

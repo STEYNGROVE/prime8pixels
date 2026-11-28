@@ -1,16 +1,8 @@
+import { extras as pricedExtras, calculateQuote } from '/pricing.mjs';
+
 const businessEmail = "prim8pixels777@gmail.com";
 
-const packages = [
-  { setup: 2500, monthly: 250 },
-  { setup: 4500, monthly: 450 },
-  { setup: 7500, monthly: 750 },
-];
-
-const extras = [
-  { id: 'shop', label: localeText('Online store', 'Aanlyn winkel'), price: 3500 },
-  { id: 'copy', label: localeText('Copywriting', 'Kopieskryfwerk'), price: 1200 },
-  { id: 'brand', label: localeText('Brand starter kit', 'Handelsmerkbeginpakket'), price: 1800 },
-];
+const extras = pricedExtras.map(item => ({ ...item, label: localeText(item.en, item.af) }));
 
 const packageSelect = document.querySelector('#package');
 const setup = document.querySelector('#setup');
@@ -21,11 +13,10 @@ const whatsappContact = whatsappQuote.href;
 const money = amount => 'R' + amount.toLocaleString('en-ZA').replace(/\s/g, ',');
 
 function updateQuote() {
-  const selectedPackage = packages[Number(packageSelect.value)];
   const selectedExtras = extras.filter(extra => document.getElementById(extra.id).checked);
-  const total = selectedExtras.reduce((sum, extra) => sum + extra.price, selectedPackage.setup);
-  setup.textContent = money(total);
-  monthly.textContent = money(selectedPackage.monthly);
+  const price = calculateQuote(Number(packageSelect.value), selectedExtras.map(extra => extra.id));
+  setup.textContent = money(price.setup);
+  monthly.textContent = money(price.monthly);
   const quote = [
     localeText('Package: ', 'Pakket: ') + packageSelect.selectedOptions[0].textContent,
     localeText('Extras: ', 'Byvoegings: ') + (selectedExtras.map(extra => extra.label + ' (+' + money(extra.price) + ')').join(', ') || localeText('None', 'Geen')),
@@ -170,3 +161,11 @@ downloadEstimate.addEventListener('click', () => downloadQuote('prime8pixels-quo
   ...updateQuote(), '', businessEmail, 'https://wa.me/27822835465',
   localeText('Final scope and fees are confirmed in writing.', 'Finale omvang en fooie word skriftelik bevestig.'),
 ].join('\n')));
+
+document.querySelector('#delivery-handoff').addEventListener('click', () => {
+  try {
+    sessionStorage.setItem('prime8pixels-delivery-quote', JSON.stringify({
+      plan: Number(packageSelect.value), extras: extras.filter(item=>document.getElementById(item.id).checked).map(item=>item.id),
+    }));
+  } catch {}
+});

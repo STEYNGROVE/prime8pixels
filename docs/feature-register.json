@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 1,
+  "statusDefinitions": {
+    "live_verified": "Operational within the stated scope with production evidence.",
+    "implemented_not_activated": "Working implementation remains gated in production.",
+    "partially_implemented": "Some of the stated scope exists; the limitation is material.",
+    "demonstration_only": "Illustration or training flow with simulated business effects.",
+    "missing": "No working implementation for the stated capability.",
+    "externally_blocked": "Activation or verification needs an external credential, service, or authorization."
+  },
+  "features": [
+    {
+      "id": "brand-and-official-contact",
+      "status": "live_verified",
+      "scope": "Original mascot, English/Afrikaans public landing and official WhatsApp and email draft links.",
+      "evidence": [
+        "https://prime8pixels.pages.dev",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "mailbox-verification-and-transport",
+      "status": "externally_blocked",
+      "scope": "Exact Gmail mailbox ownership, approved send/receive verification and transport are pending. Automated enrolment and sending remain disabled.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/api/marketing"
+      ]
+    },
+    {
+      "id": "offline-pwa",
+      "status": "live_verified",
+      "scope": "Public pages, local tools and static assets only. Protected APIs and records stay outside the cache.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/factory",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "voice-and-read-aloud",
+      "status": "partially_implemented",
+      "scope": "Opt-in browser recognition and local voices; browser software fixture passed; hardware microphone and phone-specific support vary.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "pricing-and-quote-download",
+      "status": "live_verified",
+      "scope": "Three approved packages, existing extras, 24 combinations per language, proposal and quotation downloads.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/#quote",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "commercial-scope-extras",
+      "status": "live_verified",
+      "scope": "Advanced services are separately scoped; they do not change advertised pricing.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/#quote",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "prime-groq-structured",
+      "status": "implemented_not_activated",
+      "scope": "Structured drafts and bounded provider call; pending production activation check.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/api/prime"
+      ]
+    },
+    {
+      "id": "prime-factory-handoff",
+      "status": "implemented_not_activated",
+      "scope": "Factory can populate editable concept fields from explicit-consent Groq drafts; pending provider smoke.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/factory"
+      ]
+    },
+    {
+      "id": "factory-static-production-source",
+      "status": "live_verified",
+      "scope": "Editable responsive layouts, raster images, catalogue/service entries, contacts, booking enquiry, sandboxed preview and standalone HTML export.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/factory",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "factory-version-and-comparison",
+      "status": "live_verified",
+      "scope": "In-session source snapshots and restore; plain/styled, mobile and desktop previews.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/factory",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "version-history-across-sessions",
+      "status": "missing",
+      "scope": "Factory revisions are limited to the current browser session; exported source can be kept independently.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/factory"
+      ]
+    },
+    {
+      "id": "customer-site-publishing",
+      "status": "implemented_not_activated",
+      "scope": "Delivery preparation and review; customer GitHub/Pages publishing requires a separately approved destination and manual action.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/blob/main/docs/operations.md"
+      ]
+    },
+    {
+      "id": "studio-industry-and-automation",
+      "status": "demonstration_only",
+      "scope": "Booking, cart and automation examples do not process orders, schedule jobs or send messages.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/studio"
+      ]
+    },
+    {
+      "id": "regional-discovery-fallback",
+      "status": "live_verified",
+      "scope": "Central Bethlehem ODbL snapshot, CSV and manual review, bounded Overpass failover. Coverage is limited.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/api/discover",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46161868959"
+      ]
+    },
+    {
+      "id": "scheduled-overpass-refresh",
+      "status": "implemented_not_activated",
+      "scope": "One configured category per day with lease and backoff. Depends on responsive Overpass providers.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/blob/main/.github/workflows/operations.yml"
+      ]
+    },
+    {
+      "id": "nationwide-and-provider-expansion",
+      "status": "partially_implemented",
+      "scope": "Regional CSV/XML/PBF import workflows exist; nationwide data, independent directory integrations and Google Places billing approval are pending.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/blob/main/docs/operations.md"
+      ]
+    },
+    {
+      "id": "digital-doctor-edge",
+      "status": "live_verified",
+      "scope": "Approved owned hosts only. Real response status, header timing, HTML signals, and bounded internal link sampling.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/api/audit",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46161868959"
+      ]
+    },
+    {
+      "id": "digital-doctor-pagespeed",
+      "status": "implemented_not_activated",
+      "scope": "Encrypted credential present; authenticated lab verification pending.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/api/audit"
+      ]
+    },
+    {
+      "id": "controlled-lighthouse",
+      "status": "live_verified",
+      "scope": "Scheduled mobile lab measurement on owned public studio and factory routes.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019539"
+      ]
+    },
+    {
+      "id": "growth-and-value-model",
+      "status": "live_verified",
+      "scope": "Scenario projections from explicitly entered assumptions.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/studio#growth",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "qualification-proposal-and-draft",
+      "status": "live_verified",
+      "scope": "Verified source reviews, report, locally editable concept and draft, deterministic quoted prices.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/studio#acquisition",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "durable-delivery-pipeline",
+      "status": "implemented_not_activated",
+      "scope": "D1 evidence trail, scoring, shared quote, customer approval and milestone handoff; pending production smoke.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/command"
+      ]
+    },
+    {
+      "id": "crm-and-customer-workspace",
+      "status": "live_verified",
+      "scope": "Tenant-scoped operator editing and audit, approved customer-facing views, exports, finance records and forecasts.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/command",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "client-self-service",
+      "status": "partially_implemented",
+      "scope": "Read-only shared records with explicit quote approval via the delivery pipeline. Live chat and broad customer editing are absent.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/command"
+      ]
+    },
+    {
+      "id": "campaign-and-brand-studio",
+      "status": "live_verified",
+      "scope": "Palette preview, editable local marketing drafts and calendar templates. Copy and drafts require factual review.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/factory",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "seo-regional-and-language",
+      "status": "live_verified",
+      "scope": "Regional guidance, localized public pages, canonical and hreflang links, sitemap, and structured data.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/regions",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "search-console-and-client-portfolio",
+      "status": "externally_blocked",
+      "scope": "Search Console account and consent to publish named clients or testimonials are required.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/#work"
+      ]
+    },
+    {
+      "id": "conversion-events-and-attribution",
+      "status": "partially_implemented",
+      "scope": "Consent-based aggregate interactions; verified referral conversion attribution and customer feedback automation are absent.",
+      "evidence": [
+        "https://prime8pixels.pages.dev",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "privacy-and-suppression",
+      "status": "live_verified",
+      "scope": "Consent history, withdrawal, suppression, purpose scoping, operator-only drafts and retention maintenance.",
+      "evidence": [
+        "https://prime8pixels.pages.dev/api/marketing",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46161868959"
+      ]
+    },
+    {
+      "id": "identity-and-security",
+      "status": "live_verified",
+      "scope": "Expiring bearer secrets, role and tenant checks, private responses, bound SQL, XSS escaping, bounded first-party diagnostics and secret handling.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "physical-android-certification",
+      "status": "missing",
+      "scope": "Chromium mobile layouts and offline tests are covered. A physical Android browser session has not been verified.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+      ]
+    },
+    {
+      "id": "backups-and-recovery",
+      "status": "live_verified",
+      "scope": "D1 production bookmark, separate preview restore, Pages rollback, and scheduled maintenance. No independent long-retention export.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/blob/main/docs/operations.md",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46161868959"
+      ]
+    },
+    {
+      "id": "operational-alerts",
+      "status": "partially_implemented",
+      "scope": "Scheduled owned-site health, job failures in GitHub Actions, quota and snapshot indicators. No separate paging service.",
+      "evidence": [
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46161868959"
+      ]
+    }
+  ],
+  "specialists": [
+    {
+      "id": "business_discovery",
+      "status": "partially_implemented",
+      "scope": "Bounded deterministic source lookup and fallback; integrated with reviewed source import.",
+      "independentAgent": false
+    },
+    {
+      "id": "lead_verification",
+      "status": "partially_implemented",
+      "scope": "Human evidence gate bound to date and source.",
+      "independentAgent": false
+    },
+    {
+      "id": "opportunity_scoring",
+      "status": "partially_implemented",
+      "scope": "Deterministic prioritization in the delivery workflow.",
+      "independentAgent": false
+    },
+    {
+      "id": "website_diagnostics",
+      "status": "partially_implemented",
+      "scope": "Deterministic approved-host and provider measurements.",
+      "independentAgent": false
+    },
+    {
+      "id": "competitor_research",
+      "status": "missing",
+      "scope": "No autonomous competitor collection or crawling.",
+      "independentAgent": false
+    },
+    {
+      "id": "website_architecture",
+      "status": "partially_implemented",
+      "scope": "Factory layouts and PRIME scope drafts; human architecture decision.",
+      "independentAgent": false
+    },
+    {
+      "id": "ui_ux_design",
+      "status": "partially_implemented",
+      "scope": "Preview layouts and design review stage.",
+      "independentAgent": false
+    },
+    {
+      "id": "frontend_engineering",
+      "status": "partially_implemented",
+      "scope": "Validated static component export, reviewed by a person.",
+      "independentAgent": false
+    },
+    {
+      "id": "backend_engineering",
+      "status": "missing",
+      "scope": "No agent that creates or deploys customer backends.",
+      "independentAgent": false
+    },
+    {
+      "id": "brand_development",
+      "status": "partially_implemented",
+      "scope": "Palette preview and template editing.",
+      "independentAgent": false
+    },
+    {
+      "id": "copywriting",
+      "status": "partially_implemented",
+      "scope": "Editable local drafts and gated Groq suggestions.",
+      "independentAgent": false
+    },
+    {
+      "id": "seo_optimization",
+      "status": "partially_implemented",
+      "scope": "Metadata generation and measured HTML prompts.",
+      "independentAgent": false
+    },
+    {
+      "id": "accessibility",
+      "status": "partially_implemented",
+      "scope": "Deterministic checks and owned Lighthouse testing.",
+      "independentAgent": false
+    },
+    {
+      "id": "performance_optimization",
+      "status": "partially_implemented",
+      "scope": "Measured diagnostics and review; no self-applying optimizer.",
+      "independentAgent": false
+    },
+    {
+      "id": "security_review",
+      "status": "partially_implemented",
+      "scope": "Non-invasive owned checks and CI gates.",
+      "independentAgent": false
+    },
+    {
+      "id": "marketing_content",
+      "status": "partially_implemented",
+      "scope": "Editable draft formats and PRIME content suggestions.",
+      "independentAgent": false
+    },
+    {
+      "id": "sales_proposals",
+      "status": "partially_implemented",
+      "scope": "Report and deterministic quote preparation with an approval gate.",
+      "independentAgent": false
+    },
+    {
+      "id": "customer_support",
+      "status": "partially_implemented",
+      "scope": "Contact links, shared records, and PRIME guidance drafts.",
+      "independentAgent": false
+    },
+    {
+      "id": "project_management",
+      "status": "partially_implemented",
+      "scope": "Durable stages, review clocks and milestone handoff.",
+      "independentAgent": false
+    },
+    {
+      "id": "quality_assurance",
+      "status": "partially_implemented",
+      "scope": "Automated CI and live verification with human release gates.",
+      "independentAgent": false
+    }
+  ]
+}

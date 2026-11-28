@@ -96,7 +96,10 @@ async function load(identity, revision) {
   const response = await fetch('/api/workspace', { headers: { Authorization: 'Bearer ' + identity } });
   if (!response.ok) throw Error();
   const data = await response.json();
-  if (revision === sequence) render(data);
+  if (revision !== sequence) return;
+  render(data);
+  await loadDelivery(identity, revision);
+
 }
 get('workspace-auth').addEventListener('submit', async event => {
   event.preventDefault();
@@ -112,6 +115,7 @@ function signOut() {
   sequence++;
   token = null;
   snapshot = null;
+  resetDelivery();
   clearEditor();
   for (const id of ['workspace-overview','workspace-edit','workspace-records','workspace-logout']) get(id).hidden = true;
   for (const id of ['workspace-list','workspace-audit','workspace-health','workspace-totals','workspace-status','workspace-save-status','forecast']) get(id).textContent = '';
@@ -150,4 +154,148 @@ get('workspace-export').addEventListener('click', () => {
   link.download = 'prime8pixels-workspace-records.json';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+
+const delivery = get('delivery');
+const createDelivery = get('delivery-create');
+const advanceDelivery = get('delivery-advance');
+const deliveryList = get('delivery-list');
+const timeline = get('delivery-timeline');
+const stageText = {
+  discovered:t('Discovered','Ontdek'), verified:t('Verified','Geverifieer'), qualified:t('Qualified','Gekwalifiseer'),
+  designed:t('Design reviewed','Ontwerp hersien'), quoted:t('Quote ready','Kwotasie gereed'), approved:t('Customer approved','Kliënt het goedgekeur'),
+  onboarded:t('Onboarded','Aangesluit'), 'delivery-ready':t('Delivery prepared','Lewering voorberei'),
+};
+const actionText = {
+  discovered:t('Verify the public source and date.','Verifieer die openbare bron en datum.'),
+  verified:t('Record the measured or observed need and service fit.','Teken die gemete of waargenome behoefte en dienspassing aan.'),
+  qualified:t('Review the mobile and desktop concept, content and contact pathways.','Hersien die mobiele en rekenaarkonsep, inhoud en kontakroetes.'),
+  designed:t('Record the review and calculate the quote from approved pricing. The customer in this tenant can then review it.','Teken die hersiening aan en bereken die kwotasie teen goedgekeurde pryse. Die kliënt in hierdie rekening kan dit dan hersien.'),
+  quoted:t('Approve this exact quotation for your project.','Keur hierdie presiese kwotasie vir jou projek goed.'),
+  approved:t('Confirm that project requirements and contact permissions were reviewed.','Bevestig dat projekvereistes en kontaktoestemmings hersien is.'),
+  onboarded:t('Record delivery readiness, test evidence and the separate publishing approval requirement.','Teken leweringsgereedheid, toetsbewyse en die afsonderlike publikasiegoedkeuring aan.'),
+};
+let deliveryData;
+function resetDelivery() {
+  deliveryData = null;
+  delivery.hidden = true;
+  createDelivery.reset();
+  advanceDelivery.reset();
+  deliveryList.replaceChildren();
+  for (const id of ['delivery-summary','delivery-status','delivery-timeline']) get(id).textContent = '';
+}
+function selectedWorkflow() {
+  return deliveryData?.workflows.find(item=>item.id===deliveryList.value);
+}
+function renderSelected() {
+  const item = selectedWorkflow();
+  advanceDelivery.reset();
+  advanceDelivery.hidden = true;
+  timeline.textContent = '';
+  if (!item) {
+    get('delivery-summary').textContent = t('No workflows are visible.','Geen werkvloei is sigbaar nie.');
+    return;
+  }
+  const quote = item.quote && JSON.parse(item.quote);
+  get('delivery-summary').textContent = [
+    stageText[item.stage],
+    item.source,
+    Number.isInteger(item.score) ? t('Evidence and fit score: ','Bewys- en passingspunt: ') + item.score + '/100' : '',
+    quote ? [quote.package, money(quote.setup*100) + t(' setup',' opstelling'), money(quote.monthly*100) + t(' monthly',' maandeliks')].join(' · ') : '',
+    item.attention_at ? t('Follow-up review due','Opvolghersiening benodig') : '',
+  ].filter(Boolean).join('\n');
+  const operator = deliveryData.role === 'operator';
+  if (operator) timeline.textContent = deliveryData.events.filter(event=>event.workflow_id===item.id).map(event =>
+    [new Date(event.occurred_at*1000).toISOString(),event.task,event.actor,event.evidence].join(' · ')).join('\n');
+  const stage = item.stage;
+  if (!actionText[stage] || (stage==='quoted' ? operator : !operator)) return;
+  advanceDelivery.hidden = false;
+  get('delivery-action').textContent = actionText[stage];
+  get('delivery-evidence').hidden = !operator;
+  advanceDelivery.elements.evidence.required = operator;
+  const evidenceStage = ['discovered','verified'].includes(stage);
+  get('delivery-source-review').hidden = !evidenceStage;
+  advanceDelivery.elements.date.required = evidenceStage;
+  advanceDelivery.elements.date.max = new Date().toISOString().slice(0,10);
+  advanceDelivery.elements.date.value = advanceDelivery.elements.date.max;
+  get('delivery-pricing').hidden = stage!=='designed';
+  if (stage==='designed') {
+    try {
+      const price = JSON.parse(sessionStorage.getItem('prime8pixels-delivery-quote') || 'null');
+      if (price && [0,1,2].includes(price.plan) && Array.isArray(price.extras)) {
+        advanceDelivery.elements.plan.value = String(price.plan);
+        for (const input of advanceDelivery.querySelectorAll('[name=extras]')) input.checked = price.extras.includes(input.value);
+      }
+    } catch {}
+  }
+}
+deliveryList.addEventListener('change',renderSelected);
+async function loadDelivery(identity, revision, selected = deliveryList.value) {
+  try {
+    const response = await fetch('/api/delivery',{headers:{Authorization:'Bearer '+identity}});
+    if (!response.ok || revision!==sequence) return;
+    const data = await response.json();
+    if (revision!==sequence) return;
+    deliveryData = data;
+    delivery.hidden = false;
+    createDelivery.hidden = data.role!=='operator';
+    if (data.role==='operator' && !createDelivery.elements.title.value) {
+      try {
+        const draft = JSON.parse(sessionStorage.getItem('prime8pixels-delivery-draft') || 'null');
+        if (draft) {
+          createDelivery.elements.title.value = String(draft.title || '').slice(0,100);
+          createDelivery.elements.source.value = String(draft.source || '').slice(0,1000);
+        }
+      } catch {}
+    }
+    deliveryList.replaceChildren(...data.workflows.map(item=>new Option(item.title+' · '+stageText[item.stage],item.id)));
+    if (data.workflows.some(item=>item.id===selected)) deliveryList.value = selected;
+    renderSelected();
+  } catch {
+    if (revision===sequence) get('workspace-status').textContent += ' ' + t('Delivery workflow unavailable.','Leweringswerkvloei onbeskikbaar.');
+  }
+}
+async function submitDelivery(form, payload) {
+  if (!token || !deliveryData) return;
+  const revision = sequence;
+  const identity = token;
+  const button = form.querySelector('[type=submit]');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/delivery',{
+      method:'POST',headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},body:JSON.stringify(payload),
+    });
+    if (revision!==sequence) return;
+    if (response.status===409) {
+      get('delivery-status').textContent = t('The active workflow already exists or changed. Reload before continuing.','Die aktiewe werkvloei bestaan reeds of het verander. Herlaai voordat jy voortgaan.');
+      return;
+    }
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (payload.action === 'create') {
+      form.reset();
+      try { sessionStorage.removeItem('prime8pixels-delivery-draft'); } catch {}
+    }
+    if (result.stage==='quoted') {
+      try { sessionStorage.removeItem('prime8pixels-delivery-quote'); } catch {}
+    }
+    await loadDelivery(identity,revision,result.id);
+    if (result.stage==='delivery-ready') await load(identity,revision);
+    if (revision===sequence) get('delivery-status').textContent = t('Step recorded.','Stap aangeteken.');
+  } catch {
+    if (revision===sequence) get('delivery-status').textContent = t('Review the required evidence and your role.','Hersien die vereiste bewyse en jou rol.');
+  } finally { button.disabled = false; }
+}
+createDelivery.addEventListener('submit',event=>{
+  event.preventDefault();
+  submitDelivery(createDelivery,{action:'create',title:createDelivery.elements.title.value,source:createDelivery.elements.source.value});
+});
+advanceDelivery.addEventListener('submit',event=>{
+  event.preventDefault();
+  const item = selectedWorkflow();
+  if (!item) return;
+  const data = new FormData(advanceDelivery);
+  submitDelivery(advanceDelivery,{action:'advance',id:item.id,version:item.version,confirmed:data.has('confirm'),
+    evidence:data.get('evidence'),observedAt:data.get('date'),confidence:data.get('confidence'),
+    serviceFit:data.has('fit'),plan:Number(data.get('plan')),extras:data.getAll('extras')});
 });

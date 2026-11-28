@@ -13,7 +13,7 @@
 </head>
 <body>
 <a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
-<header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="/regions" data-local="/regions" data-af="Diensgebiede">Service areas</a><a href="mailto:prim8pixels777@gmail.com" data-af="E-pos">Email</a></nav><a class="btn small" href="/af/factory" lang="af" data-switch>Afrikaans</a></header>
+<header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a id="factory-prime-link" hidden href="/studio#prime" data-local="/studio#prime" data-af="Vra PRIME">Ask PRIME</a><a href="/regions" data-local="/regions" data-af="Diensgebiede">Service areas</a><a href="mailto:prim8pixels777@gmail.com" data-af="E-pos">Email</a></nav><a class="btn small" href="/af/factory" lang="af" data-switch>Afrikaans</a></header>
 <main class="launch" id="main" tabindex="-1">
 <section class="launch-intro">
 <p class="eyebrow">INFINITY X</p>
@@ -34,6 +34,8 @@
 <label><span data-af="Openbare besigheidse-pos">Public business email</span><input name="email" type="email" maxlength="120"></label>
 <label><span data-af="WhatsApp-nommer in internasionale formaat">WhatsApp number in international format</span><input name="phone" type="tel" maxlength="18"></label>
 <label><span data-af="Navraagtipe">Enquiry type</span><select name="enquiry"><option value="contact" data-af="Algemene navraag">General enquiry</option><option value="booking" data-af="Besprekingsnavraag">Booking enquiry</option></select></label>
+<div id="factory-ai" hidden><label><span data-af="Laat PRIME ’n konsep uit jou openbare besigheidsbeskrywing skryf">Allow PRIME to draft from your public business description</span><input type="checkbox" id="factory-ai-consent"></label>
+<button type="button" id="factory-ai-draft" data-af="Skep konsep met PRIME">Draft with PRIME</button></div>
 <div class="launch-actions"><button type="submit" class="btn small" data-af="Werk voorskou by">Update preview</button><button type="button" id="factory-template" data-af="Vul sjabloonvoorstel in">Fill template draft</button></div>
 </form>
 <div>

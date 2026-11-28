@@ -12,6 +12,8 @@ import { discover, nextDelay } from '../functions/lib/discovery.mjs';
 import { reviewCsv, fromAudit, qualify } from '../site/opportunity-model.mjs';
 import * as workspace from '../functions/api/workspace.js';
 import { renderWebsite } from '../site/factory-model.mjs';
+import * as delivery from '../functions/api/delivery.js';
+import { calculateQuote } from '../site/pricing.mjs';
 import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
 
@@ -22,6 +24,7 @@ sql.exec(readFileSync(new URL('../migrations/002-acquisition.sql', import.meta.u
 sql.exec(readFileSync(new URL('../migrations/003-conversions.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/004-resilience.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/005-workspace.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/006-delivery.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -253,3 +256,67 @@ const operatorView = await (await viewWork(operator)).json();
 assert.equal(operatorView.totals.invoice, 250000);
 assert.equal(operatorView.events.length, 3);
 console.log('Website export escaping, workspace authentication, tenant and role isolation, optimistic updates and audit passed');
+
+const deliveryEnv = { ...env, DELIVERY_ENABLED:'true' };
+const begin = { action:'create',title:'Synthetic journey',source:'https://prime8pixels.pages.dev/regions' };
+const send = (data, token) => delivery.onRequestPost({env:deliveryEnv,request:makeRequest('delivery',{data,token})});
+const listDelivery = token => delivery.onRequestGet({env:deliveryEnv,request:makeRequest('delivery',{token})});
+assert.equal((await listDelivery()).status,401);
+assert.equal((await send(begin,secondCustomer)).status,403);
+const createdDelivery=await send(begin,operator);
+assert.equal(createdDelivery.status,201);
+let entry=await createdDelivery.json();
+assert.equal((await send({...begin,source:begin.source+'/'},operator)).status,409);
+assert.deepEqual((await (await listDelivery(secondCustomer)).json()).workflows,[]);
+const date = new Date().toISOString().slice(0,10);
+const advance = async (token, data, want, stage) => {
+  const response = await send({action:'advance',id:entry.id,version:entry.version,confirmed:true,...data},token);
+  assert.equal(response.status,want,JSON.stringify(await response.clone().json()));
+  if (stage) {
+    entry = await response.json();
+    assert.equal(entry.stage,stage);
+  }
+};
+await advance(operator,{evidence:'Synthetic source verification',observedAt:'2020-01-01',confidence:'observed'},403);
+await advance(operator,{evidence:'Synthetic source verification',observedAt:date,confidence:'observed'},200,'verified');
+await advance(secondOperator,{evidence:'Synthetic cross tenant review'},404);
+await advance(operator,{evidence:'Synthetic audit indicator',observedAt:date,confidence:'measured',serviceFit:true},200,'qualified');
+await advance(operator,{evidence:'Checked mobile and desktop exports'},200,'designed');
+await advance(operator,{evidence:'Approved pricing table',plan:1,extras:['shop','shop']},403);
+await advance(operator,{evidence:'Reviewed ready quotation',plan:1,extras:['shop']},200,'quoted');
+const quotedCustomer = (await (await listDelivery(secondCustomer)).json()).workflows[0];
+assert.deepEqual(JSON.parse(quotedCustomer.quote),calculateQuote(1,['shop']));
+assert.equal(quotedCustomer.source,undefined);
+assert.equal((await (await listDelivery(secondCustomer)).json()).events.length,0);
+await advance(operator,{},403);
+await advance(secondCustomer,{},200,'approved');
+await advance(operator,{evidence:'Synthetic requirements agreed'},200,'onboarded');
+await advance(operator,{evidence:'Synthetic delivery package reviewed'},200,'delivery-ready');
+const complete=(await (await listDelivery(operator)).json());
+assert.equal(complete.events.length,8);
+assert.equal(complete.workflows[0].score,100);
+assert.equal(sql.prepare("SELECT COUNT(*) n FROM workspace_records WHERE kind='milestone' AND id=?").get(entry.id).n,1);
+sql.prepare('DELETE FROM credentials WHERE token_sha256=?').run(await digest(secondCustomer));
+assert.equal((await listDelivery(secondCustomer)).status,401);
+
+const draftEnv = { ...primeEnv, QUOTA_SECRET:'structured-fixture' };
+const structured = { prompt:'Draft a short website for a workshop.',lang:'af',task:'concept',consent:true,format:'structured' };
+const draftRequest = data => prime.onRequestPost({env:draftEnv,request:makeRequest('prime',{data})});
+const originalFetch = globalThis.fetch;
+try {
+  globalThis.fetch = async (_,options) => {
+    const request=JSON.parse(options.body);
+    assert.equal(request.response_format.type,'json_object');
+    assert.match(request.messages[0].content,/Afrikaans/);
+    return Response.json({usage:{total_tokens:87},choices:[{message:{content:JSON.stringify({
+      headline:'Webwerf vir ’n werkswinkel',draft:'Kontak die werkswinkel vir besonderhede.',
+      recommendations:['Wys die dienslys.'],assumptions:['Bevestig die diensgebied.'],
+    })}}]});
+  };
+  const reply=await draftRequest(structured);
+  assert.equal(reply.status,200);
+  assert.equal((await reply.json()).usage.totalTokens,87);
+  globalThis.fetch=async()=>Response.json({choices:[{message:{content:'{"unexpected":true}'}}]});
+  assert.equal((await draftRequest(structured)).status,502);
+} finally { globalThis.fetch = originalFetch; }
+console.log('End-to-end delivery approval, credential revocation, linked milestone and validated PRIME JSON passed');

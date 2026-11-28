@@ -250,6 +250,29 @@ async function verify() {
     const [downloadedQuote] = await Promise.all([page.waitForEvent('download'),page.locator('#quote-download').click()]);
     assert.match(await text(await downloadedQuote.createReadStream()), /prim8pixels777@gmail.com/);
     console.log('Factory preview and source export, versions, offline Afrikaans, marketing and official email links passed');
+    const handoffPage = await browser.newPage();
+    await handoffPage.goto(new URL('/factory',base).href);
+    await handoffPage.locator('[name=business]').fill('Integration workshop');
+    await handoffPage.locator('[name=summary]').fill('Public description for the integration test.');
+    await handoffPage.locator('#factory-form [type=submit]').click();
+    await handoffPage.locator('#factory-quote').click();
+    await handoffPage.waitForURL(url=>url.pathname==='/' && url.hash==='#quote');
+    await handoffPage.locator('#package').selectOption('2');
+    await handoffPage.locator('#copy').check();
+    await handoffPage.route('**/api/workspace',route=>route.fulfill({json:{
+      role:'operator',records:[],events:[],totals:{},prospects:0,projects:0,conversion:[],workflow:[],providers:[],snapshots:[],usage:[],
+    }}));
+    await handoffPage.route('**/api/delivery',route=>route.fulfill({json:{
+      role:'operator',workflows:[{id:'fixture',title:'Integration workshop',stage:'designed',version:4,score:75,quote:null}],events:[],
+    }}));
+    await handoffPage.locator('#delivery-handoff').click();
+    await handoffPage.locator('#workspace-token').fill('a'.repeat(64));
+    await handoffPage.locator('#workspace-auth button[type=submit]').click();
+    await handoffPage.locator('#delivery-pricing').waitFor();
+    assert.equal(await handoffPage.locator('#delivery-pricing select').inputValue(),'2');
+    assert.equal(await handoffPage.locator('#delivery-pricing [value=copy]').isChecked(),true);
+    assert.equal(await handoffPage.locator('#delivery-create [name=title]').inputValue(),'Integration workshop');
+    console.log('Factory to quotation to protected workspace handoff passed');
     assert.deepEqual(errors, []);
     console.log('Browser layout and mascot checks passed at six viewport widths');
   } finally {

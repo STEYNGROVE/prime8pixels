@@ -75,9 +75,10 @@
 <form id="live-audit" hidden>
 <label><span data-af="Openbare HTTPS-URL">Public HTTPS URL</span><input type="url" id="audit-url" maxlength="1000" placeholder="https://prime8pixels.pages.dev/" required></label>
 <label class="check"><input type="checkbox" id="audit-permission" required><span data-af="Ek het toestemming om hierdie bladsy te toets.">I have permission to check this page.</span></label>
-<p id="audit-scope"></p><button type="submit" data-af="Kontroleer lewendige bladsy">Check live page</button>
+<label id="audit-provider" hidden><span data-af="Metingsmetode">Measurement method</span><select id="audit-mode"><option value="edge" data-af="Kies beskikbare meting">Use available measurement</option><option value="lab" data-af="Mobiele PageSpeed-laboratoriumtoets">Mobile PageSpeed lab run</option></select></label><p id="audit-scope"></p><button type="submit" data-af="Kontroleer lewendige bladsy">Check live page</button>
 </form>
 <output id="audit-result" aria-live="polite"></output>
+<p><a href="#growth" data-af="Modelleer die moontlike waarde met jou eie aannames">Model the potential value with your own assumptions</a></p>
 <div id="audit-opportunities" class="tools" hidden></div>
 <form id="diagnostics"><label><span data-af="HTML-bronkode">HTML source</span><textarea id="source" rows="4" required maxlength="100000"></textarea></label>
 <button type="submit" data-af="Kontroleer bronkode">Check source</button></form>
@@ -92,10 +93,10 @@
 <ol id="workflow" aria-live="polite"></ol>
 </section>
 <section class="panel wide" id="prime" hidden>
-<h2>PRIME</h2>
+<h2>PRIME</h2><p><a href="/factory" data-local-route="/factory" data-af="Skep ’n PRIME-konsep in die webwerfbouer">Build a PRIME draft in Website Factory</a></p>
 <p data-af="Besigheidsadvies en bemarkingskonsepte via Groq. Gebruik slegs ’n algemene beskrywing sonder persoonlike of vertroulike besonderhede.">Business advice and marketing drafts through Groq. Use a general description without personal or confidential details.</p>
 <form id="prime-form">
-<label><span data-af="Taak">Task</span><select id="prime-task"><option value="advice" data-af="Besigheidsadvies">Business advice</option><option value="content" data-af="Bemarkingskonsep">Marketing draft</option><option value="concept" data-af="Webwerfkonsep">Website concept</option><option value="proposal" data-af="Omvang vir voorstel">Proposal scope</option></select></label>
+<label><span data-af="Taak">Task</span><select id="prime-task"><option value="advice" data-af="Besigheidsadvies">Business advice</option><option value="content" data-af="Bemarkingskonsep">Marketing draft</option><option value="concept" data-af="Webwerfkonsep">Website concept</option><option value="proposal" data-af="Omvang vir voorstel">Proposal scope</option><option value="support" data-af="Ondersteuning">Customer support</option><option value="project" data-af="Projekbeplanning">Project planning</option><option value="growth" data-af="Besigheidsgroei">Business growth</option><option value="quote" data-af="Kies ’n pakket">Package selection</option></select></label>
 <label><span data-af="Jou vraag">Your question</span><textarea id="prime-question" rows="4" required minlength="10" maxlength="800"></textarea></label>
 <label class="check"><input type="checkbox" id="prime-consent" required><span data-af="Ek stem in dat hierdie vraag aan Groq gestuur word.">I agree to send this question to Groq.</span></label>
 <div class="tools"><button type="button" id="prime-mic" hidden data-af="Dikteer vraag">Dictate question</button><button type="submit" data-af="Vra PRIME">Ask PRIME</button><button id="prime-speak" type="button" hidden data-af="Lees antwoord hardop">Read response aloud</button></div>
