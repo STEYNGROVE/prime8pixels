@@ -154,3 +154,24 @@ export async function recoverExpired(
     outboundEnabled:false
   };
 }
+
+export async function releaseUnusedLease(
+  db,tenant,taskId,token,now
+) {
+  return db.prepare(`
+    UPDATE orchestration_tasks
+    SET state='pending',
+        attempts=MAX(0,attempts-1),
+        lease_token=NULL,
+        lease_until=NULL,
+        updated_at=?
+    WHERE id=? AND tenant_id=?
+      AND state='leased'
+      AND lease_token=?
+      AND lease_until>?
+      AND specialist_job_id IS NULL
+    RETURNING id,state,attempts
+  `).bind(
+    now,taskId,tenant,token,now
+  ).first();
+}

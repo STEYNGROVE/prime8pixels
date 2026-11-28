@@ -70,8 +70,7 @@ export function validateHandoff(
 }
 
 export async function handoffTask(
-  env,tenant,runId,taskId,token,input,now
-) {
+  env,tenant,runId,taskId,token,input,now,schedulerToken=null) {
   if (env.ORCHESTRATION_ENABLED !== 'true' ||
       env.SPECIALISTS_ENABLED !== 'true' ||
       !env.STUDIO_DB ||
@@ -116,6 +115,18 @@ export async function handoffTask(
       !input.evidenceId ||
       input.evidenceId.length > 100) {
     return {state:'approval-required'};
+  }
+
+  const bucket=Math.floor(now/86400)*86400;
+
+  if (
+    schedulerToken!==null &&
+    (
+      typeof schedulerToken!=='string' ||
+      !schedulerToken
+    )
+  ) {
+    return {state:'blocked'};
   }
 
   const jobId = crypto.randomUUID();
@@ -167,6 +178,24 @@ export async function handoffTask(
             AND e.source IS ?
             AND e.public_consent=?
         )
+
+        AND (
+          ? IS NULL OR (
+            EXISTS (
+              SELECT 1
+              FROM orchestration_scheduler_lock
+              WHERE scope='global'
+                AND token=?
+                AND expires_at>?
+            )
+            AND COALESCE((
+              SELECT used
+              FROM orchestration_scheduler_budget
+              WHERE scope='global'
+                AND bucket=?
+            ),0)<12
+          )
+        )
         AND (
           SELECT COUNT(*)
           FROM specialist_jobs
@@ -183,6 +212,7 @@ export async function handoffTask(
       now,now-7*86400,now,
       evidence.notes,evidence.source,
       input.publicConsent===true?1:0,
+      schedulerToken,schedulerToken,now,bucket,
       tenant,now-86400
     ),
 
@@ -234,7 +264,26 @@ export async function handoffTask(
       crypto.randomUUID(),
       'Specialist job linked',
       now,taskId,tenant,jobId
+    ),
+    db.prepare(`
+      INSERT INTO orchestration_scheduler_budget (
+        scope,bucket,used
+      )
+      SELECT 'global',?,1
+      WHERE ? IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM orchestration_tasks
+          WHERE id=? AND tenant_id=?
+            AND specialist_job_id=?
+            AND state='queued'
+        )
+      ON CONFLICT(scope,bucket)
+      DO UPDATE SET used=used+1
+    `).bind(
+      bucket,schedulerToken,
+      taskId,tenant,jobId
     )
+
   ]);
 
   if (!result[0].results.length) {
