@@ -72,6 +72,7 @@ export function validateHandoff(
 export async function handoffTask(
   env,tenant,runId,taskId,token,input,now,schedulerToken=null) {
   if (env.ORCHESTRATION_ENABLED !== 'true' ||
+      env.ORCHESTRATION_PAUSED === 'true' ||
       env.SPECIALISTS_ENABLED !== 'true' ||
       !env.STUDIO_DB ||
       !env.QUOTA_SECRET) {
@@ -158,7 +159,24 @@ export async function handoffTask(
         AND r.state IN (
           'pending','running','review'
         )
-        AND w.stage IN (
+        AND NOT EXISTS (
+        SELECT 1
+        FROM orchestration_dependency_ancestry a
+        WHERE a.tenant_id=t.tenant_id
+          AND a.run_id=t.run_id
+          AND a.task_id=t.id
+          AND NOT EXISTS (
+            SELECT 1
+            FROM orchestration_authorized_dependencies p
+            WHERE p.tenant_id=a.tenant_id
+              AND p.run_id=a.run_id
+              AND p.specialist=a.ancestor
+              AND p.approved_at<=?
+              AND p.approved_at>=?
+              AND p.expires_at>?
+          )
+      )
+      AND w.stage IN (
           'qualified','designed','quoted',
           'approved','onboarded','delivery-ready'
         )
@@ -208,6 +226,7 @@ export async function handoffTask(
       evidence.notes,evidence.source,
       now,now,taskId,tenant,runId,
       token,now,
+      now,now-7*86400,now,
       input.evidenceId,
       now,now-7*86400,now,
       evidence.notes,evidence.source,
