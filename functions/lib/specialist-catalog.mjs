@@ -28,3 +28,8 @@ export const robotOwnUrl = url => Boolean(url && (
   (url.hostname==='prime8pixels.pages.dev' && publicPaths.has(url.pathname)) ||
   (url.hostname==='pixelpunk.pages.dev' && url.pathname==='/')
 ));
+
+export function certificationActive(env,tenant,now) {
+  return typeof tenant==='string' && tenant.startsWith('qa-certification-') && tenant===env.SPECIALIST_CERT_TENANT &&
+    Number.isSafeInteger(Number(env.SPECIALIST_CERT_UNTIL)) && Number(env.SPECIALIST_CERT_UNTIL)>now;
+}

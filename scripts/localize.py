@@ -49,6 +49,7 @@ not_found = (output / "404.html").read_text()
     .replace('href="/"', 'href="/af/"').replace('BACK TO', 'TERUG NA'))
 
 extra = {
+    "demos": ("Industry demonstrations", "Bedryfsdemonstrasies", "Verken 20 redigeerbare bedryfswebwerfkonsepte."),
     "modules": ("Infinity X Modules", "Infinity X-gereedskap", "Maak die nege Infinity X-gereedskap op een plek oop."),
     "factory": ("Website Factory", "Webwerfbouer", "Ontwerp, toets en laai ’n selfoonvriendelike besigheidswebwerf af."),
     "regions": ("Web design in the Free State", "Webontwerp in die Vrystaat", "Webwerfbeplanning vanuit Bethlehem vir ondernemings regoor die Vrystaat."),

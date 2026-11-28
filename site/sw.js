@@ -1,7 +1,7 @@
 const version = 'prime8pixels-public-__BUILD__';
-const publicPages = ['/', '/studio', '/modules', '/factory', '/regions', '/af/', '/af/studio', '/af/modules', '/af/factory', '/af/regions'];
+const publicPages = ['/', '/studio', '/modules', '/demos', '/factory', '/regions', '/af/', '/af/studio', '/af/modules', '/af/demos', '/af/factory', '/af/regions'];
 const assets = ['/i18n.js', '/style.css', '/app.js', '/pricing.mjs', '/studio.css', '/studio.js', '/mascot.webp',
-  '/opportunity.js', '/opportunity-model.mjs', '/pwa.js', '/factory.js', '/factory-model.mjs',
+  '/opportunity.js', '/opportunity-model.mjs', '/pwa.js', '/factory.js', '/factory-model.mjs', '/demos.mjs', '/demos-page.js',
   '/launch.css', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png', '/favicon.ico'];
 const safePaths = new Set([...publicPages, ...assets]);
 

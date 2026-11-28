@@ -1,6 +1,6 @@
 import { digest,json,readJson,takeQuota } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
-import { specialists,robotOwnUrl } from '../lib/specialist-catalog.mjs';
+import { specialists,robotOwnUrl,certificationActive } from '../lib/specialist-catalog.mjs';
 import { runSpecialist } from '../lib/specialist-worker.mjs';
 
 const enabled = env => env.SPECIALISTS_ENABLED==='true' && env.STUDIO_DB && env.QUOTA_SECRET;
@@ -38,7 +38,7 @@ export async function onRequestPost({request,env}) {
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
     if (data.action==='run') {
-      if (!await takeQuota(db,'specialist-run',now,40,86400,'specialist:'+tenant,env.QUOTA_SECRET,12)) return json({error:'quota'},429);
+      if (!await takeQuota(db,'specialist-run',now,40,86400,'specialist:'+tenant,env.QUOTA_SECRET,certificationActive(env,tenant,now)?26:12)) return json({error:'quota'},429);
       return json(await runSpecialist(env,new URL(request.url).origin,tenant));
     }
     if (data.action==='queue') {

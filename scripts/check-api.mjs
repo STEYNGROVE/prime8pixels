@@ -16,6 +16,9 @@ import * as delivery from '../functions/api/delivery.js';
 import { calculateQuote } from '../site/pricing.mjs';
 import * as specialistApi from '../functions/api/specialists.js';
 import { specialists } from '../functions/lib/specialist-catalog.mjs';
+import * as commercial from '../functions/api/commercial.js';
+import { demoCatalogue, demoValues } from '../site/demos.mjs';
+import { certificationActive } from '../functions/lib/specialist-catalog.mjs';
 import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
 
@@ -28,6 +31,7 @@ sql.exec(readFileSync(new URL('../migrations/004-resilience.sql', import.meta.ur
 sql.exec(readFileSync(new URL('../migrations/005-workspace.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/006-delivery.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/007-specialists.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/008-commercial.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -449,3 +453,52 @@ try {
   delete globalThis.HTMLRewriter;
   globalThis.fetch=originalRunnerFetch;
 }
+
+assert.equal(Object.keys(demoCatalogue).length,20);
+const templateHeadlines=new Set();
+for (const id of Object.keys(demoCatalogue)) {
+  const values=demoValues(id);
+  templateHeadlines.add(values.headline);
+  assert.equal(values.items.split('\n').length,3);
+  assert.match(renderWebsite(values),/Sample concept for review/);
+  assert.match(renderWebsite(demoValues(id,true),{af:true}),/Voorbeeldkonsep vir hersiening/);
+}
+assert.equal(templateHeadlines.size,20);
+assert.equal(certificationActive({SPECIALIST_CERT_TENANT:'qa-certification-fixture',SPECIALIST_CERT_UNTIL:String(now+10)},'qa-certification-fixture',now),true);
+assert.equal(certificationActive({SPECIALIST_CERT_TENANT:'qa-certification-fixture',SPECIALIST_CERT_UNTIL:String(now-1)},'qa-certification-fixture',now),false);
+const commercialEnv={...env,COMMERCIAL_ENABLED:'true'};
+const comm=(data,token=operator)=>commercial.onRequestPost({env:commercialEnv,request:makeRequest('commercial',{data,token})});
+const commView=token=>commercial.onRequestGet({env:commercialEnv,request:makeRequest('commercial',{token})});
+assert.equal((await commView()).status,401);
+assert.equal((await comm({action:'import'},customer)).status,401);
+const clarens={provider:'regional',verifiedAt:now,entries:[{name:'Synthetic listing',source:'https://www.openstreetmap.org/node/3333301'}]};
+sql.prepare("INSERT INTO commercial_source_snapshots VALUES ('Clarens','food',?,?)").run(now,JSON.stringify(clarens));
+const importedCommercial=await (await comm({action:'import'})).json();
+assert.ok(importedCommercial.added>=1);
+assert.equal((await (await comm({action:'import'})).json()).added,0);
+let cview=await (await commView(operator)).json();
+const candidate=cview.candidates.find(row=>row.source===clarens.entries[0].source);
+assert.equal(candidate.template,'restaurant');
+assert.equal(cview.metrics.verified,0);
+assert.equal((await comm({action:'verify',id:candidate.id,confirmed:true,observedAt:date,evidence:'Direct review of the public source'} ,secondOperator)).status,404);
+assert.equal((await comm({action:'verify',id:candidate.id,observedAt:date,evidence:'Direct review of the public source'})).status,400);
+const verification=await comm({action:'verify',id:candidate.id,confirmed:true,observedAt:date,evidence:'Direct review of the public source'});
+assert.equal(verification.status,201);
+const commercialWorkflow=(await verification.json()).workflow;
+assert.equal((await comm({action:'draft',id:candidate.id,confirmed:true})).status,409);
+assert.equal((await comm({action:'audit',id:candidate.id,confirmed:true,permission:true,url:'http://169.254.169.254/'})).status,400);
+assert.equal((await send({action:'advance',id:commercialWorkflow,version:2,confirmed:true,evidence:'A real business need would be reviewed here',observedAt:date,confidence:'observed',serviceFit:true},operator)).status,200);
+assert.equal((await (await comm({action:'follow-ups'})).json()).added,1);
+assert.equal((await (await comm({action:'follow-ups'})).json()).added,0);
+assert.equal((await send({action:'advance',id:commercialWorkflow,version:3,confirmed:true,evidence:'Reviewed synthetic template for both layouts'},operator)).status,200);
+assert.equal((await (await comm({action:'draft',id:candidate.id,confirmed:true})).json()).sent,false);
+cview=await (await commView(operator)).json();
+const current=cview.candidates.find(row=>row.id===candidate.id);
+assert.equal(current.draft_state,'review');
+assert.match(current.draft,/Synthetic listing/);
+assert.equal((await comm({action:'accept-draft',id:candidate.id,confirmed:true,draft:'Different content'})).status,409);
+assert.equal((await (await comm({action:'accept-draft',id:candidate.id,confirmed:true,draft:current.draft})).json()).sent,false);
+assert.equal(cview.metrics.demonstrations,1);
+assert.equal(cview.metrics.follow_ups,1);
+assert.equal(cview.outboundEnabled,false);
+console.log('Twenty bilingual demonstration contracts and commercial deduplication, gates, follow-ups and audit validation passed');

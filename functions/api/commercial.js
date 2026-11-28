@@ -1,0 +1,134 @@
+import { digest,json,readJson,takeQuota } from '../lib/http.mjs';
+import { onRequestPost as auditRequest,publicUrl } from './audit.js';
+import { importOpportunities,prepareFollowUps } from '../lib/commercial.mjs';
+import { prepareStep } from '../lib/delivery.mjs';
+
+const enabled=env=>env.COMMERCIAL_ENABLED==='true'&&env.STUDIO_DB&&env.QUOTA_SECRET;
+const uid=/^[0-9a-f-]{36}$/;
+async function operator(request,db,now) {
+  const token=request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+  if (!token) return null;
+  return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256=? AND role='operator' AND expires_at>?")
+    .bind(await digest(token),now).first();
+}
+const approvedOutreach=action=>['draft','accept-draft'].includes(action);
+
+export async function onRequestGet({request,env}) {
+  if (!enabled(env)) return json({error:'unavailable'},503);
+  const db=env.STUDIO_DB;
+  const now=Math.floor(Date.now()/1000);
+  try {
+    const actor=await operator(request,db,now);
+    if (!actor) return json({error:'operator required'},401);
+    const tenant=actor.tenant_id;
+    const [counters,leads,revenue,events]=await db.batch([
+      db.prepare(`SELECT COUNT(c.id) discovered,
+        COUNT(CASE WHEN c.workflow_id IS NOT NULL THEN 1 END) verified,
+        COUNT(CASE WHEN w.stage IN ('designed','quoted','approved','onboarded','delivery-ready') THEN 1 END) demonstrations,
+        COUNT(CASE WHEN w.stage='quoted' THEN 1 END) pending_quotes,
+        COUNT(CASE WHEN w.stage IN ('approved','onboarded','delivery-ready') THEN 1 END) approved,
+        COUNT(CASE WHEN w.stage IN ('onboarded','delivery-ready') THEN 1 END) projects,
+        COUNT(CASE WHEN f.state='open' THEN 1 END) follow_ups
+        FROM commercial_candidates c LEFT JOIN delivery_workflows w ON w.id=c.workflow_id AND w.tenant_id=c.tenant_id
+        LEFT JOIN workspace_records f ON f.id=c.id AND f.tenant_id=c.tenant_id WHERE c.tenant_id=?`).bind(tenant),
+      db.prepare(`SELECT c.id,c.source,c.town,c.category,c.title,c.provider,c.captured_at,c.website_listed,c.template,
+        c.workflow_id,c.audit_state,c.audit,c.draft,c.draft_state,w.stage,w.score,w.quote,f.state follow_up
+        FROM commercial_candidates c LEFT JOIN delivery_workflows w ON w.id=c.workflow_id AND w.tenant_id=c.tenant_id
+        LEFT JOIN workspace_records f ON f.id=c.id AND f.tenant_id=c.tenant_id WHERE c.tenant_id=?
+        ORDER BY COALESCE(w.score,0) DESC,c.captured_at DESC,c.title LIMIT 80`).bind(tenant),
+      db.prepare("SELECT COALESCE(SUM(amount_cents),0) cents FROM workspace_records WHERE tenant_id=? AND kind='subscription' AND state='active'").bind(tenant),
+      db.prepare(`SELECT e.action,COUNT(*) count FROM commercial_events e JOIN commercial_candidates c ON c.id=e.candidate_id
+        WHERE c.tenant_id=? AND e.occurred_at>=? GROUP BY e.action`).bind(tenant,Math.floor(now/86400)*86400),
+    ]);
+    return json({ metrics:counters.results[0], candidates:leads.results, recurringCents:revenue.results[0].cents,
+      daily:events.results, utcDate:new Date(now*1000).toISOString().slice(0,10), outboundEnabled:false });
+  } catch { return json({error:'unavailable'},503); }
+}
+
+async function verifiedCandidate(db,tenant,row,data,now) {
+  if (row.workflow_id) return json({error:'already verified'},409);
+  if (now-row.captured_at>(row.provider==='regional'?30:7)*86400) return json({error:'source needs refresh'},409);
+  const review=prepareStep({stage:'discovered'}, {confirmed:data.confirmed,evidence:data.evidence,
+    observedAt:data.observedAt,confidence:'observed'},'operator',now);
+  if (!review) return json({error:'fresh verification evidence required'},400);
+  const workflow=crypto.randomUUID();
+  const [created]=await db.batch([
+    db.prepare(`INSERT INTO delivery_workflows (id,tenant_id,title,source,stage,version,updated_at,next_review_at)
+      SELECT ?,tenant_id,title,source,'verified',2,?,? FROM commercial_candidates
+      WHERE id=? AND tenant_id=? AND workflow_id IS NULL ON CONFLICT DO NOTHING RETURNING id`)
+      .bind(workflow,now,now+3*86400,row.id,tenant),
+    db.prepare(`UPDATE commercial_candidates SET workflow_id=? WHERE id=? AND tenant_id=? AND EXISTS
+      (SELECT 1 FROM delivery_workflows WHERE id=? AND tenant_id=?)`).bind(workflow,row.id,tenant,workflow,tenant),
+    db.prepare(`INSERT INTO delivery_events SELECT ?,id,1,'discover','system',source,? FROM delivery_workflows WHERE id=?`)
+      .bind(crypto.randomUUID(),now,workflow),
+    db.prepare(`INSERT INTO delivery_events SELECT ?,id,2,'verify-source','operator',?,? FROM delivery_workflows WHERE id=?`)
+      .bind(crypto.randomUUID(),review.evidence,now,workflow),
+    db.prepare(`INSERT INTO commercial_events SELECT ?,id,'verify',? FROM commercial_candidates WHERE id=? AND workflow_id=?`)
+      .bind(crypto.randomUUID(),now,row.id,workflow),
+  ]);
+  return created.results.length?json({id:row.id,workflow},201):json({error:'existing active workflow'},409);
+}
+
+export async function onRequestPost({request,env}) {
+  if (!enabled(env)) return json({error:'unavailable'},503);
+  const data=await readJson(request,4600);
+  if (!['import','verify','audit','draft','accept-draft','follow-ups'].includes(data?.action)) return json({error:'invalid action'},400);
+  const db=env.STUDIO_DB;
+  const now=Math.floor(Date.now()/1000);
+  try {
+    const actor=await operator(request,db,now);
+    if (!actor) return json({error:'operator required'},401);
+    const tenant=actor.tenant_id;
+    if (data.action==='import' || data.action==='follow-ups') {
+      if (!await takeQuota(db,'commercial-'+data.action,now,40,86400,tenant,env.QUOTA_SECRET,3)) return json({error:'daily limit'},429);
+      return json(data.action==='import'?await importOpportunities(db,tenant,now):{added:await prepareFollowUps(db,tenant,now)});
+    }
+    if (typeof data.id!=='string'||!uid.test(data.id)) return json({error:'invalid candidate'},400);
+    const row=await db.prepare('SELECT * FROM commercial_candidates WHERE id=? AND tenant_id=?').bind(data.id,tenant).first();
+    if (!row) return json({error:'candidate unavailable'},404);
+    if (data.action==='verify') return verifiedCandidate(db,tenant,row,data,now);
+    if (!row.workflow_id || data.confirmed!==true) return json({error:'verify the candidate and confirm the action'},403);
+    if (data.action==='audit') {
+      const url=publicUrl(data.url);
+      if (!url || data.permission!==true) return json({error:'authorized website required'},400);
+      const origin=new URL(request.url).origin;
+      const internal=new Request(origin+'/api/audit',{method:'POST',
+        headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':request.headers.get('CF-Connecting-IP')||''},
+        body:JSON.stringify({url:url.href,permission:true}),
+      });
+      const answer=await auditRequest({request:internal,env});
+      const outcome=await answer.json();
+      const state=answer.ok&&['edge','pagespeed'].includes(outcome.source)?'measured':'unavailable';
+      await db.batch([
+        db.prepare('UPDATE commercial_candidates SET audit_state=?,audit=? WHERE id=? AND tenant_id=?')
+          .bind(state,JSON.stringify(state==='measured'?outcome:{http:answer.status,error:outcome.error}),row.id,tenant),
+        db.prepare("INSERT INTO commercial_events VALUES (?,?,'audit',?)").bind(crypto.randomUUID(),row.id,now),
+      ]);
+      return json({state,outcome});
+    }
+    if (!approvedOutreach(data.action)) return json({error:'invalid action'},400);
+    if (data.action==='accept-draft') {
+      if (typeof data.draft!=='string' || data.draft!==row.draft || row.draft_state!=='review') return json({error:'draft changed'},409);
+      const [changed]=await db.batch([
+        db.prepare("UPDATE commercial_candidates SET draft_state='accepted' WHERE id=? AND tenant_id=? AND draft=? AND draft_state='review' RETURNING id").bind(row.id,tenant,data.draft),
+        db.prepare("INSERT INTO commercial_events SELECT ?,?,'accept-draft',? WHERE changes()=1").bind(crypto.randomUUID(),row.id,now),
+      ]);
+      return changed.results.length?json({state:'accepted',sent:false}):json({error:'draft changed'},409);
+    }
+    const evidence=await db.prepare(`SELECT e.evidence FROM delivery_events e JOIN delivery_workflows w ON w.id=e.workflow_id
+      WHERE e.workflow_id=? AND w.tenant_id=? AND e.task='verify-source' ORDER BY e.version DESC LIMIT 1`).bind(row.workflow_id,tenant).first();
+    if (!evidence) return json({error:'verified evidence unavailable'},409);
+    const review=JSON.parse(evidence.evidence);
+    const draft=data.language==='af'
+      ? `Interne konsep vir hersiening\n\nHallo ${row.title},\n\nEk het julle openbare inskrywing in ${row.town} nagegaan en ’n aanpasbare webwerfvoorbeeld voorberei. Indien julle ’n konsep wil sien, kan ons eers julle behoeftes bevestig.\n\nprime8pixels\n\nInterne bron: ${row.source}\nGeverifieerde nota: ${review.observation}`
+      : `Internal draft for review\n\nHello ${row.title},\n\nI reviewed your public listing in ${row.town} and prepared an adaptable website concept. If you would like to see a concept, we can first confirm what you need.\n\nprime8pixels\n\nInternal source: ${row.source}\nVerified note: ${review.observation}`;
+    // A completed design review is needed before claiming that a concept was prepared.
+    const checked=await db.prepare("SELECT id FROM delivery_workflows WHERE id=? AND tenant_id=? AND stage IN ('designed','quoted','approved','onboarded','delivery-ready')").bind(row.workflow_id,tenant).first();
+    if (!checked) return json({error:'review the demonstration before drafting outreach'},409);
+    await db.batch([
+      db.prepare("UPDATE commercial_candidates SET draft=?,draft_state='review' WHERE id=? AND tenant_id=?").bind(draft,row.id,tenant),
+      db.prepare("INSERT INTO commercial_events VALUES (?,?,'draft',?)").bind(crypto.randomUUID(),row.id,now),
+    ]);
+    return json({state:'review',sent:false});
+  } catch { return json({error:'unavailable'},503); }
+}

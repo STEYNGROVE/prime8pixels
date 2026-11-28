@@ -57,6 +57,30 @@
 <output id="delivery-status" aria-live="polite"></output>
 <pre id="delivery-timeline"></pre>
 </section>
+<section class="launch-panel" id="commercial" hidden>
+<h2 data-af="Daaglikse handelswerkvloei">Daily commercial dashboard</h2>
+<p data-af="Broninskrywings wag op menslike verifikasie. Uitgaande kontak, publikasie en betalings verg afsonderlike magtiging.">New source listings await human verification. Outreach, publication and payment require separate authorization.</p>
+<pre id="commercial-metrics"></pre>
+<div class="launch-actions"><button id="commercial-import" type="button" data-af="Voer geldige broninskrywings in">Import current listings</button><button id="commercial-follow" type="button" data-af="Maak interne opvolgtake">Prepare internal follow-ups</button><button id="commercial-refresh" type="button" data-af="Herlaai">Refresh</button></div>
+<p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL</p>
+<label><span data-af="Kies ’n geleentheid">Select an opportunity</span><select id="commercial-candidates"></select></label>
+<output id="commercial-current" aria-live="polite"></output>
+<div class="launch-actions">
+<a id="commercial-source" hidden data-af="Lees die bron">Review source</a>
+<button id="commercial-demo" type="button" hidden data-af="Berei persoonlike demonstrasie voor">Prepare personalized demo</button>
+<button id="commercial-workflow" type="button" hidden data-af="Bestuur werkvloei en kwotasie">Manage workflow and quotation</button>
+</div>
+<div id="commercial-actions" hidden>
+<label><span data-af="Bronverifikasienota">Source verification note</span><textarea id="commercial-evidence" maxlength="800"></textarea></label>
+<label><span data-af="Waarnemingsdatum">Observation date</span><input id="commercial-date" type="date"></label>
+<label class="launch-actions"><input id="commercial-confirm" type="checkbox"><span data-af="Ek het die bewyse nagegaan en bevestig hierdie handeling">I reviewed the evidence and confirm the selected action</span></label>
+<button type="button" id="commercial-verify" data-af="Verifieer in werkvloei">Verify and open workflow</button>
+<label><span data-af="Gemagtigde webwerf-URL">Authorized website URL</span><input id="commercial-url" type="url" maxlength="1000"></label>
+<label class="launch-actions"><input id="commercial-permission" type="checkbox"><span data-af="Ek bevestig toestemming vir die webwerfmeting">I confirm permission for the website measurement</span></label>
+<div class="launch-actions"><button type="button" id="commercial-audit" data-af="Versoek meting">Request audit</button><button type="button" id="commercial-draft" data-af="Skep interne uitreikkonsep">Prepare internal outreach draft</button><button type="button" id="commercial-accept" data-af="Aanvaar slegs vir interne gebruik">Accept for internal use</button></div>
+</div>
+<output id="commercial-message" aria-live="polite"></output><pre id="commercial-result"></pre>
+</section>
 <section class="launch-panel" id="specialists" hidden>
 <h2 data-af="PRIME-spesialiste">PRIME specialists</h2>
 <p data-af="Plaas ’n begrensde taak in die tou. Deel slegs openbare besonderhede. Goedkeuring aanvaar die uitset vir hersiening; dit publiseer, stuur en betaal niks.">Queue a bounded task. Share public information only. Acceptance records a reviewed result for internal use.</p>

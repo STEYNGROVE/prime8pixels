@@ -7,7 +7,7 @@ const enabled = env => Boolean(env.PRIME_ENABLED === 'true' && env.GROQ_API_KEY 
 
 export const onRequestGet = ({ env }) => json({ enabled: enabled(env) });
 
-export async function onRequestPost({ request, env, specialty }) {
+export async function onRequestPost({ request, env, specialty, internalDailyLimit }) {
   if (!enabled(env)) return json({ error: 'unavailable' }, 503);
   const data = await readJson(request, 4096);
   const prompt = typeof data?.prompt === 'string' ? data.prompt.trim() : '';
@@ -20,7 +20,8 @@ export async function onRequestPost({ request, env, specialty }) {
   try {
     const ip = request.headers.get('CF-Connecting-IP');
     const now = Math.floor(Date.now() / 1000);
-    if (!await takeQuota(env.STUDIO_DB, 'prime', now, 100, 86400, ip, env.QUOTA_SECRET, 5)) {
+    const perVisitor = internalDailyLimit === 17 ? 17 : 5;
+    if (!await takeQuota(env.STUDIO_DB, 'prime', now, 100, 86400, ip, env.QUOTA_SECRET, perVisitor)) {
       return json({ error: 'usage limit' }, 429);
     }
 
@@ -63,7 +64,7 @@ export async function onRequestPost({ request, env, specialty }) {
         if (typeof error === 'string' && /^[a-z0-9_]{1,50}$/.test(error)) reason = error;
       } catch {}
       if (['json_validate_failed','failed_generation'].includes(reason) &&
-          !signal.aborted && await takeQuota(env.STUDIO_DB,'prime',now,100,86400,ip,env.QUOTA_SECRET,5)) {
+          !signal.aborted && await takeQuota(env.STUDIO_DB,'prime',now,100,86400,ip,env.QUOTA_SECRET,perVisitor)) {
         response = await infer(true);
       }
     }

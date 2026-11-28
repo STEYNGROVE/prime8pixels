@@ -1,6 +1,6 @@
 import { onRequestPost as infer } from '../api/prime.js';
 import { auditOwn, publicUrl } from '../api/audit.js';
-import { specialists, robotOwnUrl } from './specialist-catalog.mjs';
+import { specialists, robotOwnUrl, certificationActive } from './specialist-catalog.mjs';
 
 async function product(job, env, origin) {
   const [module, mode, instruction] = specialists[job.specialist];
@@ -43,7 +43,7 @@ async function product(job, env, origin) {
     body:JSON.stringify({task,consent:true,format:'structured',lang:job.language,
       prompt:job.notes + (job.source ? '\nReference URL (not fetched): '+job.source : '')}),
   });
-  const result=await infer({request,env,specialty:instruction});
+  const result=await infer({request,env,specialty:instruction,internalDailyLimit:certificationActive(env,job.tenant_id,Math.floor(Date.now()/1000))?17:undefined});
   if (!result.ok) throw Error(result.status===429?'provider-quota':'provider-unavailable');
   const body=await result.json();
   return {type:'groq-draft',draft:body.draft,usage:body.usage};
@@ -63,7 +63,7 @@ export async function runSpecialist(env,origin,tenant=null) {
         WHERE state='running' AND lease_until<=? AND (? IS NULL OR tenant_id=?) ORDER BY lease_until LIMIT 20)`).bind(now,now,tenant,tenant),
     db.prepare(`UPDATE specialist_jobs SET state='running',lease=?,lease_until=?,updated_at=?
       WHERE id=(SELECT id FROM specialist_jobs WHERE state='queued' AND (? IS NULL OR tenant_id=?)
-      ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *`).bind(lease,now+90,now,tenant,tenant),
+      AND (? IS NOT NULL OR tenant_id NOT LIKE 'qa-certification-%') ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *`).bind(lease,now+90,now,tenant,tenant,tenant),
     db.prepare(`INSERT INTO specialist_events SELECT ?,id,'running','worker',? FROM specialist_jobs WHERE lease=?`)
       .bind(crypto.randomUUID(),now,lease),
   ]);

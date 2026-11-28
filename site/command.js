@@ -100,7 +100,7 @@ async function load(identity, revision) {
   const data = await response.json();
   if (revision !== sequence) return;
   render(data);
-  await Promise.all([loadDelivery(identity,revision), data.role==='operator' ? loadSpecialists(identity,revision) : Promise.resolve()]);
+  await Promise.all([loadDelivery(identity,revision), data.role==='operator' ? Promise.all([loadSpecialists(identity,revision),loadCommercial(identity,revision)]) : Promise.resolve()]);
   if (revision===sequence) {
     get('customer-support').hidden=data.role!=='customer';
     if (data.role==='operator') syncSpecialistLinks();
@@ -123,6 +123,7 @@ function signOut() {
   snapshot = null;
   resetDelivery();
   resetSpecialists();
+  clearCommercial();
   get('support-form').reset();
   get('support-status').textContent='';
   get('customer-support').hidden=true;
@@ -249,6 +250,9 @@ async function loadDelivery(identity, revision, selected = deliveryList.value) {
     const data = await response.json();
     if (revision!==sequence) return;
     deliveryData = data;
+    if (!selected) {
+      try { selected=sessionStorage.getItem('prime8pixels-commercial-workflow')||''; } catch {}
+    }
     syncSpecialistLinks();
     delivery.hidden = false;
     createDelivery.hidden = data.role!=='operator';
@@ -439,4 +443,110 @@ get('support-form').addEventListener('submit',async event=>{
   } catch {
     if (revision===sequence) get('support-status').textContent=t('Could not record the request.','Kon nie die versoek aanteken nie.');
   } finally { button.disabled=false; }
+});
+
+const commercialPicker=get('commercial-candidates');
+let commercialData;
+function clearCommercial() {
+  commercialData=null;
+  get('commercial').hidden=true;
+  commercialPicker.replaceChildren();
+  for (const id of ['commercial-evidence','commercial-url']) get(id).value='';
+  for (const id of ['commercial-confirm','commercial-permission']) get(id).checked=false;
+  for (const id of ['commercial-metrics','commercial-current','commercial-result','commercial-message']) get(id).textContent='';
+}
+function candidate() { return commercialData?.candidates.find(row=>row.id===commercialPicker.value); }
+function showCandidate() {
+  const row=candidate();
+  get('commercial-actions').hidden=!(row);
+  get('commercial-source').hidden=!(row);
+  get('commercial-demo').hidden=!(row?.workflow_id);
+  get('commercial-workflow').hidden=!(row?.workflow_id);
+  get('commercial-verify').disabled=Boolean(row?.workflow_id);
+  get('commercial-audit').disabled=!row?.workflow_id;
+  get('commercial-draft').disabled=!['designed','quoted','approved','onboarded','delivery-ready'].includes(row?.stage);
+  get('commercial-accept').disabled=row?.draft_state!=='review';
+  get('commercial-confirm').checked=false;
+  get('commercial-permission').checked=false;
+  get('commercial-date').value=new Date().toISOString().slice(0,10);
+  get('commercial-result').textContent='';
+  if (!row) {
+    get('commercial-current').textContent=t('No listings are available for this workspace.','Geen inskrywings is vir hierdie werkruimte beskikbaar nie.');
+    return;
+  }
+  get('commercial-source').href=row.source;
+  get('commercial-current').textContent=[
+    row.title,row.town,row.provider,new Date(row.captured_at*1000).toISOString().slice(0,10),
+    row.website_listed?t('A website tag was recorded','’n Webwerfetiket is aangeteken'):t('No website tag in this listing','Geen webwerfetiket in dié inskrywing nie'),
+    row.stage?stageText[row.stage]:t('Requires operator verification','Vereis operateurverifikasie'),
+  ].join(' · ');
+  get('commercial-result').textContent=[
+    row.audit_state? t('Audit status: ','Metingstatus: ')+row.audit_state+'\n'+JSON.stringify(JSON.parse(row.audit),null,2):'',
+    row.draft_state ? t('Draft status: ','Konsepstatus: ')+row.draft_state+'\n'+row.draft : '',
+  ].filter(Boolean).join('\n\n');
+}
+async function loadCommercial(identity,revision,selected=commercialPicker.value) {
+  try {
+    const response=await fetch('/api/commercial',{headers:{Authorization:'Bearer '+identity}});
+    if (!response.ok||revision!==sequence) return;
+    const data=await response.json();
+    if (revision!==sequence) return;
+    commercialData=data;
+    get('commercial').hidden=false;
+    commercialPicker.replaceChildren(...data.candidates.map(row=>new Option(row.town+' · '+row.title,row.id)));
+    if (data.candidates.some(row=>row.id===selected)) commercialPicker.value=selected;
+    const labels={discovered:t('Source listings','Broninskrywings'),verified:t('Verified opportunities','Geverifieerde geleenthede'),
+      demonstrations:t('Reviewed demonstrations','Hersiene demonstrasies'),pending_quotes:t('Pending quotations','Hangende kwotasies'),
+      approved:t('Customer approvals','Kliëntgoedkeurings'),projects:t('Onboarded projects','Aangeslote projekte'),follow_ups:t('Open follow-ups','Oop opvolgaksies')};
+    get('commercial-metrics').textContent=[data.utcDate+' UTC',...Object.entries(labels).map(([key,label])=>label+': '+data.metrics[key]),
+      t('Active monthly recurring revenue: ','Aktiewe maandelikse herhalende inkomste: ')+money(data.recurringCents),
+      ...data.daily.map(item=>item.action+': '+item.count)].join('\n');
+    showCandidate();
+  } catch {}
+}
+commercialPicker.addEventListener('change',()=>{get('commercial-evidence').value='';get('commercial-url').value='';showCandidate();});
+async function commercialAction(button,action) {
+  if (!token) return;
+  const identity=token,revision=sequence,row=candidate();
+  button.disabled=true;
+  get('commercial-message').textContent='';
+  try {
+    const response=await fetch('/api/commercial',{method:'POST',
+      headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},body:JSON.stringify({
+      action,id:row?.id,confirmed:get('commercial-confirm').checked,observedAt:get('commercial-date').value,
+      evidence:get('commercial-evidence').value,url:get('commercial-url').value,permission:get('commercial-permission').checked,
+      language:af?'af':'en',draft:row?.draft,
+    })});
+    const data=await response.json();
+    if (revision!==sequence) return;
+    if (!response.ok) {
+      get('commercial-message').textContent=t('Check the candidate evidence, approval or daily limit.','Gaan die kandidaatbewyse, goedkeuring of daaglikse limiet na.');
+      return;
+    }
+    await loadCommercial(identity,revision,row?.id);
+    if (data.workflow) await loadDelivery(identity,revision,data.workflow);
+    if (revision!==sequence) return;
+    get('commercial-message').textContent=Number.isInteger(data.added)?t('Records added: ','Rekords bygevoeg: ')+data.added:
+      data.state==='unavailable'?t('Provider measurement is unavailable.','Verskaffermeting is onbeskikbaar.'):t('Recorded.','Aangeteken.');
+  } catch { if (revision===sequence) get('commercial-message').textContent=t('Action unavailable.','Handeling onbeskikbaar.'); }
+  finally { button.disabled=false;showCandidate(); }
+}
+for (const [id,action] of Object.entries({import:'import',follow:'follow-ups',verify:'verify',audit:'audit',draft:'draft',accept:'accept-draft'})) {
+  get('commercial-'+id).addEventListener('click',event=>commercialAction(event.currentTarget,action));
+}
+get('commercial-refresh').addEventListener('click',()=>{if (token) loadCommercial(token,sequence);});
+get('commercial-demo').addEventListener('click',()=>{
+  const row=candidate();
+  if (!row?.workflow_id) return;
+  try {
+    sessionStorage.setItem('prime8pixels-commercial-demo',JSON.stringify({template:row.template,name:row.title}));
+    sessionStorage.setItem('prime8pixels-commercial-workflow',row.workflow_id);
+    location.href=(af?'/af':'')+'/factory?demo='+encodeURIComponent(row.template)+'#main';
+  } catch { get('commercial-message').textContent=t('Tab storage unavailable.','Oortjieberging onbeskikbaar.'); }
+});
+get('commercial-workflow').addEventListener('click',()=>{
+  const row=candidate();
+  if (!row?.workflow_id||!token) return;
+  loadDelivery(token,sequence,row.workflow_id);
+  get('delivery').scrollIntoView();
 });

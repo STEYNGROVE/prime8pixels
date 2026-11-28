@@ -1,3 +1,4 @@
+import { importOpportunities, prepareFollowUps } from '../lib/commercial.mjs';
 import { runSpecialist } from '../lib/specialist-worker.mjs';
 import { discover, categories } from '../lib/discovery.mjs';
 import { digest, json } from '../lib/http.mjs';
@@ -59,7 +60,18 @@ export async function onRequestPost({ request, env }) {
         catch { specialist='execution-failed'; }
       }
     }
-    return json({ completed: true, specialist, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
+    let commercial=null;
+    if (env.COMMERCIAL_ENABLED==='true' && env.COMMERCIAL_SCHEDULED==='true') {
+      const day=Math.floor(now/86400)*86400;
+      const lease=await env.STUDIO_DB.prepare(`INSERT INTO quota VALUES ('commercial-schedule',?,1)
+        ON CONFLICT DO NOTHING RETURNING hits`).bind(day).first();
+      if (lease) {
+        const tenant=await env.STUDIO_DB.prepare("SELECT id FROM tenants WHERE id='prime8pixels'").bind().first();
+        if (tenant) commercial={...(await importOpportunities(env.STUDIO_DB,tenant.id,now)),
+          followUps:await prepareFollowUps(env.STUDIO_DB,tenant.id,now)};
+      }
+    }
+    return json({ completed: true, specialist, commercial, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

@@ -371,6 +371,20 @@ async function verify() {
     await queuePage.locator('#specialist-cancel').click();
     await queuePage.waitForFunction(()=>document.querySelector('#specialist-status').textContent==='Cancelled');
     console.log('Specialist Command Centre queue, run, refresh, review and cancel controls passed');
+    const demoPage=await browser.newPage();
+    for (const prefix of ['', '/af']) {
+      await demoPage.goto(new URL(prefix+'/demos',base).href);
+      const links=await demoPage.locator('#industry-demos a').evaluateAll(nodes=>nodes.map(node=>[node.href,node.textContent]));
+      assert.equal(links.length,20);
+      assert.equal(new Set(links.map(([link])=>link)).size,20);
+      for (const [link,label] of links) {
+        await demoPage.goto(link);
+        await demoPage.frameLocator('#factory-preview').getByRole('heading',{name:label,exact:true}).waitFor();
+        assert.equal((await demoPage.locator('[name=items]').inputValue()).split('\n').length,3);
+        assert.equal(await demoPage.locator('#factory-source').isEnabled(),true);
+      }
+    }
+    console.log('Twenty editable industry demonstrations in both languages passed');
     assert.deepEqual(errors, []);
     console.log('Browser layout and mascot checks passed at six viewport widths');
   } finally {

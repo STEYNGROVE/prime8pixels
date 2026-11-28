@@ -1,3 +1,4 @@
+import { demoValues } from '/demos.mjs';
 import { renderWebsite, styles, colorInk } from '/factory-model.mjs';
 
 const get = id => document.getElementById(id);
@@ -207,3 +208,18 @@ try {
     if (form.checkValidity()) update();
   }
 } catch {}
+
+const templateId=new URLSearchParams(location.search).get('demo');
+if (templateId) {
+  let privateName='';
+  try {
+    const transfer=JSON.parse(sessionStorage.getItem('prime8pixels-commercial-demo')||'null');
+    if (transfer?.template===templateId && typeof transfer.name==='string') privateName=transfer.name;
+    sessionStorage.removeItem('prime8pixels-commercial-demo');
+  } catch {}
+  const values=demoValues(templateId,af,privateName);
+  if (values) {
+    for (const [field,value] of Object.entries(values)) form.elements[field].value=value;
+    update();
+  }
+}
