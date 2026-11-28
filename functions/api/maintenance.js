@@ -1,3 +1,7 @@
+import {
+ maintainOrchestration
+} from '../lib/orchestration-maintenance.mjs';
+
 import { importOpportunities, prepareFollowUps } from '../lib/commercial.mjs';
 import { runSpecialist } from '../lib/specialist-worker.mjs';
 import { discover, categories } from '../lib/discovery.mjs';
@@ -71,7 +75,9 @@ export async function onRequestPost({ request, env }) {
           followUps:await prepareFollowUps(env.STUDIO_DB,tenant.id,now)};
       }
     }
-    return json({ completed: true, specialist, commercial, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
+    const orchestration=await maintainOrchestration(env);
+
+    return json({ completed: true, specialist, commercial, orchestration, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }
