@@ -9,24 +9,38 @@ export async function importOpportunities(db,tenant,now) {
       ORDER BY kind,fetched_at DESC`).bind(now-7*DAY,now-30*DAY),
     db.prepare(`SELECT town,category,captured_at,payload FROM commercial_source_snapshots
       WHERE captured_at>=? AND town IN ('Clarens','Fouriesburg') ORDER BY town,category`).bind(now-30*DAY),
-    db.prepare('SELECT source FROM commercial_candidates WHERE tenant_id=? LIMIT 400').bind(tenant),
+    db.prepare('SELECT source,captured_at FROM commercial_candidates WHERE tenant_id=? LIMIT 400').bind(tenant),
   ]);
-  if (existing.results.length>=400) return {added:0,capped:true};
   const selected=[];
-  const seen=new Set(existing.results.map(row=>row.source));
+  const known=new Map(existing.results.map(row=>[row.source,row.captured_at]));
+  const room=400-existing.results.length;
+  const seen=new Set();
+  let newListings=0;
   for (const row of [...bethlehem.results,...regional.results]) {
     if (!Object.hasOwn(suggestedDemo,row.category)) continue;
     const records=JSON.parse(row.payload);
-    for (const candidate of records.entries.slice(0,20)) {
+    for (const candidate of records.entries.slice(0,25)) {
       if (typeof candidate.name!=='string'||!candidate.name.trim()||!SOURCE.test(candidate.source)||seen.has(candidate.source)) continue;
+      const prior=known.get(candidate.source);
+      if (prior===undefined ? newListings>=room : prior>=row.captured_at) continue;
       seen.add(candidate.source);
-      selected.push({row,candidate,provider:records.provider});
-      if (selected.length>=Math.min(12,400-existing.results.length)) break;
+      if (prior===undefined) newListings++;
+      selected.push({row,candidate,provider:records.provider,refresh:prior!==undefined});
+      if (selected.length>=12) break;
     }
-    if (selected.length>=Math.min(12,400-existing.results.length)) break;
+    if (selected.length>=12) break;
   }
   let added=0;
-  for (const {row,candidate,provider} of selected) {
+  let refreshed=0;
+  for (const {row,candidate,provider,refresh} of selected) {
+    const label=typeof provider==='string'?provider.slice(0,40):'regional';
+    if (refresh) {
+      const result=await db.prepare(`UPDATE commercial_candidates SET provider=?,captured_at=?,website_listed=?
+        WHERE tenant_id=? AND source=? AND captured_at<? RETURNING id`).bind(label,row.captured_at,candidate.websiteListed?1:0,
+          tenant,candidate.source,row.captured_at).first();
+      if (result) refreshed++;
+      continue;
+    }
     const id=crypto.randomUUID();
     const writes=await db.batch([
       db.prepare(`INSERT INTO commercial_candidates
@@ -34,12 +48,12 @@ export async function importOpportunities(db,tenant,now) {
         SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM commercial_candidates WHERE tenant_id=?)<400
         ON CONFLICT(tenant_id,source) DO NOTHING RETURNING id`).bind(
         id,tenant,candidate.source,row.town,row.category,candidate.name.trim().slice(0,100),
-        typeof provider==='string'?provider.slice(0,40):'regional',row.captured_at,candidate.websiteListed?1:0,suggestedDemo[row.category],now,tenant),
+        label,row.captured_at,candidate.websiteListed?1:0,suggestedDemo[row.category],now,tenant),
       db.prepare("INSERT INTO commercial_events SELECT ?,?,'import',? WHERE changes()=1").bind(crypto.randomUUID(),id,now),
     ]);
     added+=writes[0].results.length;
   }
-  return {added,capped:false};
+  return {added,refreshed,capped:room===0};
 }
 
 export async function prepareFollowUps(db,tenant,now) {
