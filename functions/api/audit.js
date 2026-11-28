@@ -140,8 +140,16 @@ async function auditPageSpeed(url, key) {
     redirect: 'manual', signal: AbortSignal.timeout(44000),
   });
   if (!response.ok) {
-    await response.body?.cancel();
-    throw Object.assign(new Error(response.status === 429 ? 'quota' : 'provider'), { providerStatus: response.status });
+    let providerReason;
+    try {
+      const error = JSON.parse((await readBounded(response,48*1024)).source).error;
+      const candidate = error?.details?.find(item => typeof item.reason === 'string')?.reason ??
+        error?.errors?.[0]?.reason ?? error?.status;
+      if (typeof candidate === 'string' && /^[A-Za-z0-9_]{1,80}$/.test(candidate)) providerReason = candidate;
+    } catch {}
+    throw Object.assign(new Error(response.status === 429 ? 'quota' : 'provider'), {
+      providerStatus: response.status, providerReason,
+    });
   }
   const data = JSON.parse((await readBounded(response, 3 * 1024 * 1024)).source).lighthouseResult;
   const destination = publicUrl(data?.finalDisplayedUrl || data?.finalUrl);
@@ -180,7 +188,8 @@ export async function onRequestPost({ request, env }) {
     } catch (error) {
       const reason = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' :
         ['quota','provider','redirect denied','missing categories'].includes(error.message) ? error.message : 'unavailable';
-      const failure = { reason, ...(Number.isInteger(error.providerStatus) ? { providerStatus:error.providerStatus } : {}) };
+      const failure = { reason, ...(Number.isInteger(error.providerStatus) ? { providerStatus:error.providerStatus } : {}),
+        ...(error.providerReason ? { providerReason:error.providerReason } : {}) };
       if (owned && reason !== 'quota') {
         try { return json({ ...await auditOwn(url), labFailure:failure }); } catch {}
       }

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const { text } = require('node:stream/consumers');
 
 const base = process.env.SITE_URL || 'http://127.0.0.1:8080/';
@@ -251,10 +251,14 @@ async function verify() {
     assert.match(await text(await downloadedQuote.createReadStream()), /prim8pixels777@gmail.com/);
     console.log('Factory preview and source export, versions, offline Afrikaans, marketing and official email links passed');
     const handoffPage = await browser.newPage();
+    await handoffPage.route('**/api/prime', route => route.fulfill({json: route.request().method()==='GET' ?
+      {enabled:true} : {draft:{headline:'PRIME integration fixture',draft:'A local fixture draft from public details.',recommendations:[],assumptions:[]}}}));
     await handoffPage.goto(new URL('/factory',base).href);
     await handoffPage.locator('[name=business]').fill('Integration workshop');
     await handoffPage.locator('[name=summary]').fill('Public description for the integration test.');
-    await handoffPage.locator('#factory-form [type=submit]').click();
+    await handoffPage.locator('#factory-ai-consent').check();
+    await handoffPage.locator('#factory-ai-draft').click();
+    await handoffPage.frameLocator('#factory-preview').getByRole('heading',{name:'PRIME integration fixture'}).waitFor();
     await handoffPage.locator('#factory-quote').click();
     await handoffPage.waitForURL(url=>url.pathname==='/' && url.hash==='#quote');
     await handoffPage.locator('#package').selectOption('2');
@@ -273,6 +277,22 @@ async function verify() {
     assert.equal(await handoffPage.locator('#delivery-pricing [value=copy]').isChecked(),true);
     assert.equal(await handoffPage.locator('#delivery-create [name=title]').inputValue(),'Integration workshop');
     console.log('Factory to quotation to protected workspace handoff passed');
+    const android = await browser.newContext(devices['Pixel 7']);
+    const phonePage = await android.newPage();
+    await phonePage.goto(new URL('/af/',base).href);
+    assert.match(await phonePage.evaluate(() => navigator.userAgent), /Android/);
+    assert.equal(await phonePage.evaluate(() => navigator.maxTouchPoints > 0), true);
+    await phonePage.locator('header a[href="/af/factory"]').tap();
+    await phonePage.locator('[name=business]').fill('Android-konsep');
+    await phonePage.locator('#factory-form [type=submit]').tap();
+    await phonePage.frameLocator('#factory-preview').getByRole('heading',{name:'Android-konsep'}).waitFor();
+    await phonePage.locator('#preview-mobile').tap();
+    assert.equal(await phonePage.locator('#preview-mobile').getAttribute('aria-pressed'),'true');
+    await phonePage.locator('#factory-quote').tap();
+    await phonePage.waitForURL(url=>url.pathname==='/af/' && url.hash==='#quote');
+    assert.equal(await phonePage.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth),true);
+    await android.close();
+    console.log('Android Pixel 7 Chromium emulation: Afrikaans touch navigation, Factory and quote passed');
     assert.deepEqual(errors, []);
     console.log('Browser layout and mascot checks passed at six viewport widths');
   } finally {

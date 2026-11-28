@@ -1,3 +1,5 @@
+import { extras as pricedExtras } from '/pricing.mjs';
+
 const get = id => document.getElementById(id);
 const af = document.documentElement.lang === 'af-ZA';
 const t = (en, other) => af ? other : en;
@@ -202,6 +204,8 @@ function renderSelected() {
     item.source,
     Number.isInteger(item.score) ? t('Evidence and fit score: ','Bewys- en passingspunt: ') + item.score + '/100' : '',
     quote ? [quote.package, money(quote.setup*100) + t(' setup',' opstelling'), money(quote.monthly*100) + t(' monthly',' maandeliks')].join(' · ') : '',
+    quote?.extras?.length ? t('Included extras: ','Ingeslote byvoegings: ') +
+      pricedExtras.filter(extra=>quote.extras.includes(extra.id)).map(extra=>t(extra.en,extra.af)).join(' · ') : '',
     item.attention_at ? t('Follow-up review due','Opvolghersiening benodig') : '',
   ].filter(Boolean).join('\n');
   const operator = deliveryData.role === 'operator';

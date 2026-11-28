@@ -318,6 +318,14 @@ try {
   const reply=await draftRequest(structured);
   assert.equal(reply.status,200);
   assert.equal((await reply.json()).usage.totalTokens,87);
+  const good = globalThis.fetch;
+  let retries = 0;
+  globalThis.fetch = async (...args) => {
+    retries++;
+    return retries === 1 ? Response.json({error:{code:'json_validate_failed'}},{status:400}) : good(...args);
+  };
+  assert.equal((await draftRequest(structured)).status,200);
+  assert.equal(retries,2);
   globalThis.fetch=async()=>Response.json({choices:[{message:{content:'{"unexpected":true}'}}]});
   assert.equal((await draftRequest(structured)).status,502);
 } finally { globalThis.fetch = originalFetch; }

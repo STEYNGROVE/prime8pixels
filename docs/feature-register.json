@@ -63,18 +63,20 @@
     },
     {
       "id": "prime-groq-structured",
-      "status": "implemented_not_activated",
-      "scope": "Structured drafts and bounded provider call; pending production activation check.",
+      "status": "live_verified",
+      "scope": "Configured Groq model resolved and produced validated English and Afrikaans JSON drafts. Provider rejects are bounded and cannot create records or quotes. Account billing telemetry is external.",
       "evidence": [
-        "https://prime8pixels.pages.dev/api/prime"
+        "https://prime8pixels.pages.dev/api/prime",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46165685949"
       ]
     },
     {
       "id": "prime-factory-handoff",
-      "status": "implemented_not_activated",
-      "scope": "Factory can populate editable concept fields from explicit-consent Groq drafts; pending provider smoke.",
+      "status": "live_verified",
+      "scope": "Opt-in PRIME concept fields enter the editable Factory; provider shape verified live and Factory handoff checked in browser with a fixture.",
       "evidence": [
-        "https://prime8pixels.pages.dev/factory"
+        "https://prime8pixels.pages.dev/factory",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46165685949"
       ]
     },
     {
@@ -105,8 +107,8 @@
     },
     {
       "id": "customer-site-publishing",
-      "status": "implemented_not_activated",
-      "scope": "Delivery preparation and review; customer GitHub/Pages publishing requires a separately approved destination and manual action.",
+      "status": "partially_implemented",
+      "scope": "Reviewed source, a fingerprint, customer quote approval and a delivery milestone are supported. Publishing still requires a separately authorized destination and manual action.",
       "evidence": [
         "https://github.com/STEYNGROVE/prime8pixels/blob/main/docs/operations.md"
       ]
@@ -130,10 +132,10 @@
     },
     {
       "id": "scheduled-overpass-refresh",
-      "status": "implemented_not_activated",
-      "scope": "One configured category per day with lease and backoff. Depends on responsive Overpass providers.",
+      "status": "live_verified",
+      "scope": "Authenticated maintenance rotates one configured category per day with a lease and backoff. If providers are unavailable, an eligible regional snapshot is used.",
       "evidence": [
-        "https://github.com/STEYNGROVE/prime8pixels/blob/main/.github/workflows/operations.yml"
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46165916551"
       ]
     },
     {
@@ -155,10 +157,11 @@
     },
     {
       "id": "digital-doctor-pagespeed",
-      "status": "implemented_not_activated",
-      "scope": "Encrypted credential present; authenticated lab verification pending.",
+      "status": "externally_blocked",
+      "scope": "The configured Pages secret is active; Google returned HTTP 403 and produced no lab report. Owned-site edge measurement and scheduled Lighthouse remain available.",
       "evidence": [
-        "https://prime8pixels.pages.dev/api/audit"
+        "https://prime8pixels.pages.dev/api/audit",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019539"
       ]
     },
     {
@@ -189,10 +192,12 @@
     },
     {
       "id": "durable-delivery-pipeline",
-      "status": "implemented_not_activated",
-      "scope": "D1 evidence trail, scoring, shared quote, customer approval and milestone handoff; pending production smoke.",
+      "status": "live_verified",
+      "scope": "Production route protected; isolated D1 preview completed discovery, prospect association, design artifact, shared quote, customer approval, onboarding and linked milestone, without publication.",
       "evidence": [
-        "https://prime8pixels.pages.dev/command"
+        "https://prime8pixels.pages.dev/command",
+        "https://6fbc7ccd.prime8pixels.pages.dev",
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46165685949"
       ]
     },
     {
@@ -266,10 +271,10 @@
     },
     {
       "id": "physical-android-certification",
-      "status": "missing",
-      "scope": "Chromium mobile layouts and offline tests are covered. A physical Android browser session has not been verified.",
+      "status": "partially_implemented",
+      "scope": "Android Chromium device emulation with touch navigation is in CI. A physical Android browser session has not been verified.",
       "evidence": [
-        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46162019321"
+        "https://github.com/STEYNGROVE/prime8pixels/actions/runs/46165685949"
       ]
     },
     {
@@ -411,5 +416,39 @@
       "scope": "Automated CI and live verification with human release gates.",
       "independentAgent": false
     }
-  ]
+  ],
+  "verification": {
+    "syntheticDelivery": {
+      "environment": "isolated_preview_d1",
+      "steps": [
+        "regional discovery",
+        "dated verification",
+        "qualification",
+        "CRM link",
+        "Factory SHA-256",
+        "quotation",
+        "customer approval",
+        "onboarding",
+        "delivery preparation"
+      ],
+      "quote": {
+        "currency": "ZAR",
+        "setup": 8000,
+        "monthly": 450
+      },
+      "clientPublished": false
+    },
+    "productionProviderChecks": {
+      "groq": {
+        "englishTokens": 875,
+        "afrikaansTokens": 1202,
+        "verified": true
+      },
+      "pagespeed": {
+        "upstreamHttp": 403,
+        "labVerified": false,
+        "edgeFallbackVerified": true
+      }
+    }
+  }
 }
