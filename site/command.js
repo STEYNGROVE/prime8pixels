@@ -1296,6 +1296,213 @@ get('commercial-workflow').addEventListener('click',()=>{
 
   content.append(approval);
 
+  const selector=document.createElement('section');
+
+  selector.append(
+   element('h3',language(
+    'Workflow directory',
+    'Werkvloeigids'
+   ))
+  );
+
+  const directoryToken=document.createElement('input');
+
+  directoryToken.type='password';
+  directoryToken.autocomplete='off';
+  directoryToken.maxLength=64;
+
+  directoryToken.placeholder=language(
+   'Operator access code',
+   'Operateurskode'
+  );
+
+  directoryToken.setAttribute(
+   'aria-label',
+   directoryToken.placeholder
+  );
+
+  const directory=document.createElement('select');
+
+  directory.setAttribute(
+   'aria-label',
+   language('Select workflow','Kies werkvloei')
+  );
+
+  const directoryStatus=document.createElement('output');
+
+  directoryStatus.setAttribute(
+   'aria-live','polite'
+  );
+
+  const loadDirectory=element(
+   'button',
+   language('Load workflows','Laai werkvloeie')
+  );
+
+  loadDirectory.type='button';
+  loadDirectory.className='btn small';
+
+  let directoryBusy=false;
+
+  loadDirectory.addEventListener(
+   'click',
+   async()=>{
+
+    if(directoryBusy)return;
+
+    const token=directoryToken.value.trim();
+
+    directoryToken.value='';
+    directory.replaceChildren();
+
+    if(!/^[a-f0-9]{64}$/.test(token)){
+
+     directoryStatus.textContent=language(
+      'Invalid operator code.',
+      'Ongeldige operateurskode.'
+     );
+
+     return;
+
+    }
+
+    directoryBusy=true;
+    loadDirectory.disabled=true;
+
+    const current=generation;
+
+    try{
+
+     const response=await fetch(
+      '/api/orchestration',
+      {
+       method:'GET',
+       cache:'no-store',
+       redirect:'error',
+       credentials:'same-origin',
+
+       headers:{
+        Authorization:'Bearer '+token,
+        Accept:'application/json'
+       }
+
+      }
+     );
+
+     if(!response.ok){
+      throw new Error('Request rejected');
+     }
+
+     const data=await response.json();
+
+     if(current!==generation)return;
+
+     if(!Array.isArray(data.runs)){
+      throw new Error('Invalid response');
+     }
+
+     const placeholder=element(
+      'option',
+      language(
+       'Select a workflow',
+       'Kies '+"’"+'n werkvloei'
+      )
+     );
+
+     placeholder.value='';
+
+     directory.append(placeholder);
+
+     for(const run of data.runs){
+
+      if(!validUUID(String(run.id)))continue;
+
+      const option=element(
+       'option',
+       String(run.state)+' | '+
+       String(run.language)+' | '+
+       String(run.id)
+      );
+
+      option.value=run.id;
+
+      directory.append(option);
+
+     }
+
+     directoryStatus.textContent=
+      language(
+       'Workflows loaded: ',
+       'Werkvloeie gelaai: '
+      )+String(directory.options.length-1);
+
+    }catch{
+
+     if(current!==generation)return;
+
+     directory.replaceChildren();
+
+     directoryStatus.textContent=language(
+      'Directory unavailable.',
+      'Gids onbeskikbaar.'
+     );
+
+    }finally{
+
+     directoryBusy=false;
+     loadDirectory.disabled=false;
+
+    }
+
+   }
+  );
+
+  directory.addEventListener(
+   'change',
+   ()=>{
+
+    const id=directory.value;
+
+    if(!validUUID(id))return;
+
+    workflowId.value=id;
+    runInput.value=id;
+
+    evidenceInput.value='';
+    jobInput.value='';
+
+    confirmation.checked=false;
+    approvalConfirmed.checked=false;
+    reconfirmed.checked=false;
+    publicConsent.checked=false;
+
+    credential.value='';
+    approvalToken.value='';
+
+    result.textContent='';
+    approvalResult.textContent='';
+
+    directoryStatus.textContent=language(
+     'Workflow selected. Inspect before authorizing changes.',
+     'Werkvloei gekies. Inspekteer voor veranderinge gemagtig word.'
+    );
+
+   }
+  );
+
+  selector.append(
+   directoryToken,
+   loadDirectory,
+   directory,
+   directoryStatus
+  );
+
+  content.insertBefore(
+   selector,
+   operations
+  );
+
+
 
 
 
