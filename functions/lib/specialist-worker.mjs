@@ -114,14 +114,97 @@ export async function runSpecialist(env,origin,tenant=null) {
   let failure;
   try { result=await product(job,env,origin); }
   catch(error) { failure=failures.has(error.message)?error.message:'execution-failed'; }
+  const orchestrationAllowed =
+    env.ORCHESTRATION_ENABLED==='true' &&
+    env.ORCHESTRATION_PAUSED!=='true';
+
   const state=failure?'failed':'review';
   const end=Math.floor(Date.now()/1000);
   const [write]=await db.batch([
     db.prepare(`UPDATE specialist_jobs SET state=?,result=?,failure=?,lease=NULL,lease_until=NULL,updated_at=?
-      WHERE id=? AND lease=? AND state='running' AND lease_until>? RETURNING id`)
-      .bind(state,result?JSON.stringify(result):null,failure??null,end,job.id,lease,end),
+      WHERE id=? AND lease=?
+        AND state='running'
+        AND lease_until>?
+        AND (
+          NOT EXISTS (
+            SELECT 1 FROM orchestration_tasks t
+            WHERE t.specialist_job_id=specialist_jobs.id
+          )
+          OR (
+            ?=1
+            AND EXISTS (
+              SELECT 1
+              FROM orchestration_tasks t
+              JOIN orchestration_runs r
+                ON r.id=t.run_id
+                AND r.tenant_id=t.tenant_id
+              JOIN orchestration_evidence e
+                ON e.run_id=r.id
+                AND e.tenant_id=r.tenant_id
+                AND e.specialist=t.specialist
+              WHERE t.specialist_job_id=specialist_jobs.id
+                AND t.tenant_id=specialist_jobs.tenant_id
+                AND t.specialist=specialist_jobs.specialist
+                AND r.workflow_id=specialist_jobs.workflow_id
+                AND t.state IN ('queued','running')
+                AND r.state IN (
+                  'pending','running','review'
+                )
+                AND e.state='approved'
+                AND e.approved_by IS NOT NULL
+                AND e.approved_at<=?
+                AND e.approved_at>=?
+                AND e.expires_at>?
+                AND e.notes=specialist_jobs.notes
+                AND e.source IS specialist_jobs.source
+                AND (
+                  ?=0 OR e.public_consent=1
+                )
+            )
+          )
+        )
+        RETURNING id`)
+      .bind(state,result?JSON.stringify(result):null,failure??null,end,job.id,lease,end,
+          orchestrationAllowed?1:0,
+          end,end-7*86400,end,
+          specialists[job.specialist]?.[1]==='groq'?1:0
+        ),
     db.prepare('INSERT INTO specialist_events SELECT ?,?,?,\'worker\',? WHERE changes()=1')
       .bind(crypto.randomUUID(),job.id,state,end),
   ]);
-  return { state:write.results.length?state:'lease-lost',id:job.id };
+  if(write.results.length){
+    return {state,id:job.id};
+  }
+
+  // Discard results when authorization has changed.
+  // Never overwrite a job owned by another worker.
+
+  const [discarded]=await db.batch([
+    db.prepare(`
+      UPDATE specialist_jobs
+      SET state='failed',
+          result=NULL,
+          failure='authorization-or-lease-changed',
+          lease=NULL,
+          lease_until=NULL,
+          updated_at=?
+      WHERE id=? AND lease=?
+        AND state='running'
+        AND lease_until>?
+      RETURNING id
+    `).bind(end,job.id,lease,end),
+
+    db.prepare(`
+      INSERT INTO specialist_events
+      SELECT ?,?,'failed','worker',?
+      WHERE changes()=1
+    `).bind(crypto.randomUUID(),job.id,end)
+  ]);
+
+  return {
+    state:discarded.results.length
+      ? 'authorization-blocked'
+      : 'lease-lost',
+    id:job.id
+  };
 }
