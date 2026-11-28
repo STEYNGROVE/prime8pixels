@@ -111,12 +111,14 @@ byId('palette').addEventListener('change', updatePalette);
 byId('brand-download').addEventListener('click', () => saveText('prime8pixels-brand.txt', byId('brand-values').textContent));
 
 function updateGrowth() {
+  byId('growth-export').disabled=true;
   const fields = ['visitors', 'conversion', 'sale', 'cost'].map(byId);
   if (fields.some(field => !field.validity.valid)) {
     byId('growth-output').textContent = message('Enter all four assumptions within the input ranges.', 'Vul al vier aannames binne die aangeduide perke in.');
     return;
   }
   const [visitors, conversion, sale, cost] = fields.map(field => field.valueAsNumber);
+  byId('growth-export').disabled=false;
   const sales = visitors * conversion / 100;
   const revenue = sales * sale;
   const amount = value => 'R' + value.toLocaleString(af ? 'af-ZA' : 'en-ZA', { maximumFractionDigits: 2 });
@@ -157,6 +159,7 @@ byId('diagnostics').addEventListener('submit', event => {
   diagnose();
 });
 function showWorkflow() {
+  byId('automation-export').disabled=false;
   const labels = {
     booking: ['Bookings desk', 'Besprekingspan'],
     pricing: ['Sales desk', 'Verkoopspan'],
@@ -611,3 +614,24 @@ byId('prospect-list').addEventListener('click', async () => {
     status.textContent = message('Could not load records. Check the operator access code.', 'Kon nie inskrywings laai nie. Gaan die operateurtoegangskode na.');
   }
 });
+
+byId('concept-factory').addEventListener('click',()=>{
+  const [business,headline,summary]=conceptValues();
+  const industry={service:'services',salon:'wellness',retail:'retail',hospitality:'hospitality'}[byId('industry').value];
+  try {
+    sessionStorage.setItem('prime8pixels-industry-draft',JSON.stringify({business,headline,summary,industry,accent:
+      getComputedStyle(byId('preview-name').closest('.preview')).getPropertyValue('--preview-accent').trim()}));
+    location.href=message('/factory','/af/factory');
+  } catch {
+    byId('preview-status').textContent=message('Tab storage is unavailable. Download the concept to keep it.','Oortjieberging is onbeskikbaar. Laai die konsep af om dit te behou.');
+  }
+});
+byId('growth-export').addEventListener('click',()=>saveText('prime8pixels-growth-scenario.txt',[
+  message('Scenario only, based on entered assumptions.','Slegs ’n scenario volgens ingevoerde aannames.'),
+  ...['visitors','conversion','sale','cost'].map(id=>byId(id).parentElement.querySelector('span').textContent+': '+byId(id).value),
+  byId('growth-output').textContent,
+].join('\n')));
+byId('automation-export').addEventListener('click',()=>saveText('prime8pixels-automation-review.txt',[
+  message('Simulation review plan. No messages were sent.','Hersieningsplan vir simulasie. Geen boodskappe is gestuur nie.'),
+  ...[...byId('workflow').querySelectorAll('li')].map(item=>item.textContent),
+].join('\n')));

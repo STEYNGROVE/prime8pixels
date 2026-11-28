@@ -100,7 +100,11 @@ async function load(identity, revision) {
   const data = await response.json();
   if (revision !== sequence) return;
   render(data);
-  await loadDelivery(identity, revision);
+  await Promise.all([loadDelivery(identity,revision), data.role==='operator' ? loadSpecialists(identity,revision) : Promise.resolve()]);
+  if (revision===sequence) {
+    get('customer-support').hidden=data.role!=='customer';
+    if (data.role==='operator') syncSpecialistLinks();
+  }
 
 }
 get('workspace-auth').addEventListener('submit', async event => {
@@ -118,6 +122,10 @@ function signOut() {
   token = null;
   snapshot = null;
   resetDelivery();
+  resetSpecialists();
+  get('support-form').reset();
+  get('support-status').textContent='';
+  get('customer-support').hidden=true;
   clearEditor();
   for (const id of ['workspace-overview','workspace-edit','workspace-records','workspace-logout']) get(id).hidden = true;
   for (const id of ['workspace-list','workspace-audit','workspace-health','workspace-totals','workspace-status','workspace-save-status','forecast']) get(id).textContent = '';
@@ -241,6 +249,7 @@ async function loadDelivery(identity, revision, selected = deliveryList.value) {
     const data = await response.json();
     if (revision!==sequence) return;
     deliveryData = data;
+    syncSpecialistLinks();
     delivery.hidden = false;
     createDelivery.hidden = data.role!=='operator';
     if (data.role==='operator' && !createDelivery.elements.title.value) {
@@ -309,4 +318,125 @@ advanceDelivery.addEventListener('submit',event=>{
   submitDelivery(advanceDelivery,{action:'advance',id:item.id,version:item.version,confirmed:data.has('confirm'),
     evidence:data.get('evidence'),observedAt:data.get('date'),confidence:data.get('confidence'),
     serviceFit:data.has('fit'),sourceHash,plan:Number(data.get('plan')),extras:data.getAll('extras')});
+});
+
+const specialistForm=get('specialist-form');
+const jobSelect=get('specialist-jobs');
+const names=Object.fromEntries(Object.entries({
+  business_discovery:['Business discovery','Besigheidsontdekking'],lead_verification:['Lead verification','Leidraadverifikasie'],
+  opportunity_scoring:['Opportunity scoring','Geleentheidspunt'],website_diagnostics:['Website diagnostics','Webtoetse'],
+  competitor_research:['Competitor research','Mededingernavorsing'],website_architecture:['Website architecture','Webwerfargitektuur'],
+  ui_ux_design:['UI and UX design','UI- en UX-ontwerp'],frontend_engineering:['Frontend engineering','Frontend-ontwikkeling'],
+  backend_engineering:['Backend engineering','Backend-ontwikkeling'],brand_development:['Brand development','Handelsmerkontwikkeling'],
+  copywriting:['Copywriting','Tekskepping'],seo_optimization:['SEO optimization','SEO-optimering'],accessibility:['Accessibility','Toeganklikheid'],
+  performance_optimization:['Performance review','Werkverrigtingshersiening'],security_review:['Passive security review','Passiewe sekuriteitshersiening'],
+  marketing_content:['Marketing content','Bemarkingsinhoud'],sales_proposals:['Sales proposals','Verkoopsvoorstelle'],
+  customer_support:['Customer support','Kliëntondersteuning'],project_management:['Project management','Projekbestuur'],
+  quality_assurance:['Quality assurance','Gehalteversekering'],growth_strategy:['Growth strategy','Groeistrategie'],
+}).map(([id,pair])=>[id,t(...pair)]));
+const jobStatus={queued:t('Queued','In tou'),running:t('Running','Besig'),review:t('Needs review','Benodig hersiening'),
+  accepted:t('Accepted','Aanvaar'),failed:t('Failed','Misluk'),cancelled:t('Cancelled','Gekanselleer')};
+let specialistData;
+function resetSpecialists() {
+  specialistData=null;
+  get('specialists').hidden=true;
+  specialistForm.reset();
+  jobSelect.replaceChildren();
+  get('specialist-status').textContent='';
+  get('specialist-result').textContent='';
+}
+function syncSpecialistLinks() {
+  const field=specialistForm.elements.workflow;
+  const selection=field.value;
+  field.replaceChildren(new Option(t('None','Geen'),''),...(deliveryData?.workflows||[]).map(item=>new Option(item.title,item.id)));
+  if ([...field.options].some(item=>item.value===selection)) field.value=selection;
+}
+function specialistHint() {
+  const mode=specialistData?.specialists[specialistForm.elements.specialist.value]?.mode;
+  get('specialist-hint').textContent={
+    audit:t('Enter a prime8pixels or PIXELPUNK public URL you are authorized to check.','Gee ’n gemagtigde openbare prime8pixels- of PIXELPUNK-URL.'),
+    discovery:t('Enter a directory category in details: food, beauty or accommodation.','Gee die gidskategorie in besonderhede: food, beauty of accommodation.'),
+    qualification:t('Select a workflow with a recorded qualification.','Kies ’n werkvloei met aangetekende kwalifikasie.'),
+    verification:t('Select a workflow with verified source evidence.','Kies ’n werkvloei met geverifieerde bronbewyse.'),
+    groq:t('Enter only public task details. This creates a Groq draft for review.','Tik slegs openbare taakbesonderhede. Dit skep ’n Groq-konsep vir hersiening.'),
+  }[mode] || '';
+}
+function showSpecialist() {
+  const job=specialistData?.jobs.find(row=>row.id===jobSelect.value);
+  get('specialist-accept').hidden=job?.state!=='review';
+  get('specialist-cancel').hidden=job?.state!=='queued';
+  if (!job) { get('specialist-result').textContent='';return; }
+  get('specialist-result').textContent=[
+    names[job.specialist],jobStatus[job.state],job.source,job.failure,
+    job.result?JSON.stringify(JSON.parse(job.result),null,2):'',
+    ...specialistData.events.filter(event=>event.job_id===job.id).map(event=>
+      new Date(event.occurred_at*1000).toISOString()+' · '+jobStatus[event.state]+' · '+event.actor),
+  ].filter(Boolean).join('\n');
+}
+async function loadSpecialists(identity,revision,selected=jobSelect.value) {
+  try {
+    const response=await fetch('/api/specialists',{headers:{Authorization:'Bearer '+identity}});
+    if (!response.ok||revision!==sequence) return;
+    const data=await response.json();
+    if (revision!==sequence) return;
+    const prior=specialistForm.elements.specialist.value;
+    specialistData=data;
+    get('specialists').hidden=false;
+    const module=new URLSearchParams(location.search).get('module');
+    const entries=Object.entries(data.specialists).sort((a,b)=>Number(b[1].module===module)-Number(a[1].module===module));
+    specialistForm.elements.specialist.replaceChildren(...entries.map(([id])=>new Option(names[id]||id,id)));
+    if (data.specialists[prior]) specialistForm.elements.specialist.value=prior;
+    jobSelect.replaceChildren(...data.jobs.map(job=>new Option(names[job.specialist]+' · '+jobStatus[job.state],job.id)));
+    if (data.jobs.some(job=>job.id===selected)) jobSelect.value=selected;
+    syncSpecialistLinks();
+    specialistHint();
+    showSpecialist();
+  } catch {}
+}
+specialistForm.elements.specialist.addEventListener('change',specialistHint);
+jobSelect.addEventListener('change',showSpecialist);
+async function specialistAction(button,payload) {
+  if (!token) return;
+  const identity=token,revision=sequence;
+  button.disabled=true;
+  try {
+    const response=await fetch('/api/specialists',{method:'POST',
+      headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if (!response.ok) throw Error();
+    const data=await response.json();
+    if (revision!==sequence) return;
+    await loadSpecialists(identity,revision,data.id);
+    if (revision===sequence) get('specialist-status').textContent=jobStatus[data.state]||t('No queued tasks.','Geen take in tou nie.');
+  } catch {
+    if (revision===sequence) get('specialist-status').textContent=t('Check task inputs, authorization or the usage limit.','Gaan taakinsette, magtiging of gebruiksperke na.');
+  } finally { button.disabled=false; }
+}
+specialistForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const fields=new FormData(specialistForm);
+  specialistAction(specialistForm.querySelector('[type=submit]'),{action:'queue',specialist:fields.get('specialist'),
+    source:fields.get('source'),notes:fields.get('notes'),workflow:fields.get('workflow'),publicConsent:fields.has('consent'),language:af?'af':'en'});
+});
+get('specialist-run').addEventListener('click',event=>specialistAction(event.currentTarget,{action:'run'}));
+get('specialist-refresh').addEventListener('click',()=>{if(token)loadSpecialists(token,sequence);});
+for (const action of ['accept','cancel']) get('specialist-'+action).addEventListener('click',event=>
+  specialistAction(event.currentTarget,{action,id:jobSelect.value}));
+get('support-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (!token || snapshot?.role!=='customer') return;
+  const identity=token,revision=sequence;
+  const fields=event.currentTarget.elements;
+  const button=event.currentTarget.querySelector('[type=submit]');
+  button.disabled=true;
+  try {
+    const response=await fetch('/api/workspace',{method:'POST',headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},
+      body:JSON.stringify({action:'request-support',kind:'support',state:'open',visible:true,amount:0,title:fields.subject.value,description:fields.details.value})});
+    if (!response.ok) throw Error();
+    if (revision!==sequence) return;
+    get('support-form').reset();
+    await load(identity,revision);
+    if (revision===sequence) get('support-status').textContent=t('Support request recorded.','Ondersteuningsversoek aangeteken.');
+  } catch {
+    if (revision===sequence) get('support-status').textContent=t('Could not record the request.','Kon nie die versoek aanteken nie.');
+  } finally { button.disabled=false; }
 });

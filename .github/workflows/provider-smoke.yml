@@ -1,0 +1,32 @@
+name: Production provider smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  providers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify configured Groq with synthetic public input
+        run: |
+          set -eu
+          origin=https://prime8pixels.pages.dev
+          curl -fsS --max-time 28 -H "Origin: $origin" -H 'Content-Type: application/json' \
+            -d '{"task":"concept","lang":"en","consent":true,"format":"structured","prompt":"Provide one short homepage headline and one sentence for a fictional bicycle workshop."}' \
+            "$origin/api/prime" > prime.json
+          jq -e '.draft.headline|type=="string"' prime.json
+          jq '{verified:true,usage:.usage}' prime.json
+      - name: Check Google lab connectivity and honest fallback
+        if: always()
+        run: |
+          set -eu
+          origin=https://prime8pixels.pages.dev
+          status=$(curl -sS --max-time 58 -o audit.json -w '%{http_code}' -H "Origin: $origin" -H 'Content-Type: application/json' \
+            -d '{"url":"https://prime8pixels.pages.dev/modules","permission":true,"mode":"lab"}' "$origin/api/audit")
+          jq --arg http "$status" '{http:$http,source,labFailure,scores,error}' audit.json
+          test "$status" = 200
+          jq -e '(.source=="pagespeed" and (.scores|length)==4) or (.source=="edge" and .status==200 and (.labFailure|type=="object"))' audit.json

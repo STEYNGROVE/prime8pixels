@@ -21,7 +21,7 @@
 </head>
 <body class="studio">
 <a class="skip-link" href="#main" data-af="Spring na inhoud">Skip to content</a>
-<header><a class="logo" href="./" data-home="">prime<span>8</span>pixels</a><nav aria-label="Studio"><a href="#concept" data-af="Konsep">Concept</a><a href="#growth" data-af="Groei">Growth</a><a href="#acquisition" data-af="Besigheidsnavorsing">Business research</a><a href="/factory" data-local-route="/factory" data-af="Webwerfbouer">Website factory</a><a href="/command" data-local-route="/command" data-af="Privaat bestuur">Private workspace</a><a href="./#quote" data-home="#quote" data-af="Kry ’n kwotasie">Get a quote</a><a href="mailto:prim8pixels777@gmail.com" data-af="E-pos">Email</a></nav><button class="btn small" type="button" id="language" lang="af">Afrikaans</button></header>
+<header><a class="logo" href="./" data-home="">prime<span>8</span>pixels</a><nav aria-label="Studio"><a href="/modules" data-local-route="/modules" data-af="Gereedskap">Tools</a><a href="#concept" data-af="Konsep">Concept</a><a href="#growth" data-af="Groei">Growth</a><a href="#acquisition" data-af="Besigheidsnavorsing">Business research</a><a href="/factory" data-local-route="/factory" data-af="Webwerfbouer">Website factory</a><a href="/command" data-local-route="/command" data-af="Privaat bestuur">Private workspace</a><a href="./#quote" data-home="#quote" data-af="Kry ’n kwotasie">Get a quote</a><a href="mailto:prim8pixels777@gmail.com" data-af="E-pos">Email</a></nav><button class="btn small" type="button" id="language" lang="af">Afrikaans</button></header>
 <main id="main" tabindex="-1">
 <section class="hero studio-hero">
 <div class="eyebrow" data-af="BOU. TOETS. VERBETER.">BUILD. TEST. REFINE.</div>
@@ -32,7 +32,7 @@
 </section>
 <div class="studio-grid">
 <section class="panel wide" id="concept">
-<h2 data-af="Webwerfkonsep">Website concept</h2>
+<h2 data-af="Bedryfswêrelde">Industry Worlds</h2>
 <p data-af="Kies ’n bedryf en wysig die voorbeeld direk. Die aksie hieronder demonstreer die vloei sonder om ’n bestelling of afspraak te plaas.">Pick an industry and edit the live preview. The preview button demonstrates the flow locally.</p>
 <div class="concept-grid">
 <div class="fields">
@@ -42,7 +42,7 @@
 <label><span data-af="Aanbod">Offer</span><textarea id="concept-copy" maxlength="280" rows="2"></textarea></label>
 <label><span data-af="Aksieknoppie">Call to action</span><input id="concept-cta" maxlength="35"></label>
 <div class="tools"><button type="button" id="concept-mic" hidden data-af="Dikteer opskrif">Dictate headline</button><button id="concept-download" type="button" data-af="Laai konsep af">Download concept</button><button id="concept-quote" type="button" data-af="Gebruik in kwotasie">Use in quote</button></div>
-<p id="concept-mic-status" role="status"></p>
+<button id="concept-factory" type="button" data-af="Pas dié konsep in die webwerfbouer toe">Adapt this concept in Factory</button><p id="concept-mic-status" role="status"></p>
 </div>
 <article class="preview" data-palette="signal">
 <p id="preview-name"></p><h3 id="preview-title"></h3><p id="preview-copy"></p>
@@ -66,7 +66,7 @@
 <label><span data-af="Verkoopsomskakeling (%)">Sales conversion (%)</span><input id="conversion" type="number" min="0" max="100" step="0.01" required></label>
 <label><span data-af="Gemiddelde verkoopswaarde (R)">Average sale value (R)</span><input id="sale" type="number" min="0" max="10000000" step="0.01" required></label>
 <label><span data-af="Maandelikse koste (R)">Monthly cost (R)</span><input id="cost" type="number" min="0" max="10000000" step="0.01" required></label>
-<output id="growth-output" aria-live="polite"></output>
+<output id="growth-output" aria-live="polite"></output><button id="growth-export" type="button" disabled data-af="Laai scenario af">Download scenario</button>
 </div>
 </section>
 <section class="panel" id="evidence">
@@ -90,7 +90,7 @@
 <label><span data-af="Nuwe navraag">New enquiry</span><select id="enquiry"><option value="booking" data-af="Besprekingsversoek">Booking request</option><option value="pricing" data-af="Prysnavraag">Pricing enquiry</option><option value="support" data-af="Ondersteuningsversoek">Support request</option></select></label>
 <label class="check"><input type="checkbox" id="consent"><span data-af="Voorbeeld: die persoon het ingestem tot opvolgbemarking">Example: the person opted in to marketing follow-up</span></label>
 <button type="button" id="automation-run" data-af="Demonstreer werkvloei">Demonstrate workflow</button>
-<ol id="workflow" aria-live="polite"></ol>
+<ol id="workflow" aria-live="polite"></ol><button id="automation-export" type="button" disabled data-af="Laai die hersieningsplan af">Download review plan</button>
 </section>
 <section class="panel wide" id="prime" hidden>
 <h2>PRIME</h2><p><a href="/factory" data-local-route="/factory" data-af="Skep ’n PRIME-konsep in die webwerfbouer">Build a PRIME draft in Website Factory</a></p>
@@ -120,7 +120,7 @@
 <output id="updates-status" aria-live="polite"></output>
 </section>
 <section class="panel wide" id="acquisition">
-<h2 data-af="Besigheidsnavorsing">Business research</h2>
+<h2 data-af="Geleentheidsradar">Opportunity Radar</h2>
 <p data-af="Teken ’n openbare bron en ’n waarneming aan voordat jy ’n konsep of ’n voorgestelde boodskap opstel. Bevestig besonderhede by die bron.">Record a public source and an observation before drafting a concept or outreach copy. Verify details against the source.</p>
 <form id="discover" hidden><label><span data-af="Bedryf in Bethlehem">Industry in Bethlehem</span><select id="discover-category"><option value="food" data-af="Restaurante">Restaurants</option><option value="beauty" data-af="Haarsalonne">Hairdressers</option><option value="accommodation" data-af="Gastehuise">Guest houses</option></select></label>
 <button type="submit" data-af="Soek openbare inskrywings">Find public listings</button>

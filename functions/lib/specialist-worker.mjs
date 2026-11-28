@@ -1,0 +1,86 @@
+import { onRequestPost as infer } from '../api/prime.js';
+import { auditOwn, publicUrl } from '../api/audit.js';
+import { specialists, robotOwnUrl } from './specialist-catalog.mjs';
+
+async function product(job, env, origin) {
+  const [module, mode, instruction] = specialists[job.specialist];
+  const db = env.STUDIO_DB;
+  if (mode === 'audit') {
+    const url = publicUrl(job.source);
+    if (!robotOwnUrl(url)) throw Error('source-denied');
+    const measured = await auditOwn(url);
+    return { type:'measurement', status:measured.status, url:measured.url, headerMs:measured.headerMs,
+      headers:measured.headers, html:measured.html, links:measured.links };
+  }
+  if (mode === 'qualification') {
+    const row = await db.prepare('SELECT stage,score,updated_at FROM delivery_workflows WHERE id=? AND tenant_id=?')
+      .bind(job.workflow_id,job.tenant_id).first();
+    if (!row || !Number.isInteger(row.score)) throw Error('workflow-not-qualified');
+    return { type:'recorded-qualification', ...row };
+  }
+  if (mode === 'verification') {
+    const row = job.workflow_id && await db.prepare(`SELECT e.evidence,e.occurred_at FROM delivery_events e
+      JOIN delivery_workflows w ON w.id=e.workflow_id WHERE e.workflow_id=? AND w.tenant_id=? AND e.task='verify-source'
+      ORDER BY e.version DESC LIMIT 1`).bind(job.workflow_id,job.tenant_id).first();
+    if (!row?.evidence) throw Error('workflow-not-verified');
+    return { type:'operator-evidence',source:job.source,verification:JSON.parse(row.evidence),checkedAt:row.occurred_at };
+  }
+  if (mode === 'discovery') {
+    const category = job.notes.trim().toLowerCase();
+    if (!['food','beauty','accommodation'].includes(category)) throw Error('category-denied');
+    const now=Math.floor(Date.now()/1000);
+    const row = await db.prepare(`SELECT kind,fetched_at,payload FROM discovery_snapshots WHERE category=? AND
+      ((kind='provider' AND fetched_at>=?) OR (kind='regional' AND fetched_at>=?))
+      ORDER BY fetched_at DESC LIMIT 1`).bind(category,now-7*86400,now-30*86400).first();
+    if (!row) throw Error('snapshot-unavailable');
+    const snapshot=JSON.parse(row.payload);
+    return {type:'source-snapshot',kind:row.kind,source:snapshot.sourceUrl,verifiedAt:snapshot.verifiedAt,
+      entries:snapshot.entries.slice(0,10).map(({name,source,websiteListed})=>({name,source,websiteListed}))};
+  }
+  const task = {quote:'proposal',portal:'support',growth:'growth',social:'content',industry:'concept',launchpad:'project'}[module] || 'advice';
+  const request = new Request(origin+'/api/prime',{
+    method:'POST', headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'specialist:'+job.tenant_id},
+    body:JSON.stringify({task,consent:true,format:'structured',lang:job.language,
+      prompt:job.notes + (job.source ? '\nReference URL (not fetched): '+job.source : '')}),
+  });
+  const result=await infer({request,env,specialty:instruction});
+  if (!result.ok) throw Error(result.status===429?'provider-quota':'provider-unavailable');
+  const body=await result.json();
+  return {type:'groq-draft',draft:body.draft,usage:body.usage};
+}
+const failures = new Set(['source-denied','workflow-not-qualified','workflow-not-verified','category-denied','snapshot-unavailable','provider-quota','provider-unavailable']);
+
+export async function runSpecialist(env,origin,tenant=null) {
+  const db=env.STUDIO_DB;
+  const now=Math.floor(Date.now()/1000);
+  const lease=crypto.randomUUID();
+  const claim=await db.batch([
+    db.prepare(`INSERT INTO specialist_events SELECT id || ':expired',id,'failed','worker',?
+      FROM specialist_jobs WHERE state='running' AND lease_until<=? AND (? IS NULL OR tenant_id=?)
+      ORDER BY lease_until LIMIT 20 ON CONFLICT DO NOTHING`).bind(now,now,tenant,tenant),
+    db.prepare(`UPDATE specialist_jobs SET state='failed',lease=NULL,lease_until=NULL,
+      failure='lease-expired',updated_at=? WHERE id IN (SELECT id FROM specialist_jobs
+        WHERE state='running' AND lease_until<=? AND (? IS NULL OR tenant_id=?) ORDER BY lease_until LIMIT 20)`).bind(now,now,tenant,tenant),
+    db.prepare(`UPDATE specialist_jobs SET state='running',lease=?,lease_until=?,updated_at=?
+      WHERE id=(SELECT id FROM specialist_jobs WHERE state='queued' AND (? IS NULL OR tenant_id=?)
+      ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *`).bind(lease,now+90,now,tenant,tenant),
+    db.prepare(`INSERT INTO specialist_events SELECT ?,id,'running','worker',? FROM specialist_jobs WHERE lease=?`)
+      .bind(crypto.randomUUID(),now,lease),
+  ]);
+  const job=claim[2].results[0];
+  if (!job) return { state:'idle' };
+  let result;
+  let failure;
+  try { result=await product(job,env,origin); }
+  catch(error) { failure=failures.has(error.message)?error.message:'execution-failed'; }
+  const state=failure?'failed':'review';
+  const end=Math.floor(Date.now()/1000);
+  const [write]=await db.batch([
+    db.prepare(`UPDATE specialist_jobs SET state=?,result=?,failure=?,lease=NULL,lease_until=NULL,updated_at=?
+      WHERE id=? AND lease=? AND state='running' AND lease_until>? RETURNING id`)
+      .bind(state,result?JSON.stringify(result):null,failure??null,end,job.id,lease,end),
+    db.prepare('INSERT INTO specialist_events SELECT ?,?,?,\'worker\',? WHERE changes()=1')
+      .bind(crypto.randomUUID(),job.id,state,end),
+  ]);
+  return { state:write.results.length?state:'lease-lost',id:job.id };
+}

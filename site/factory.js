@@ -194,3 +194,16 @@ async function setupPrimeDraft() {
   });
 }
 setupPrimeDraft();
+
+try {
+  const transfer=JSON.parse(sessionStorage.getItem('prime8pixels-industry-draft')||'null');
+  if (transfer) {
+    sessionStorage.removeItem('prime8pixels-industry-draft');
+    for (const [key,limit] of [['business',70],['headline',100],['summary',320]]) {
+      if (typeof transfer[key]==='string') form.elements[key].value=transfer[key].slice(0,limit);
+    }
+    if (['services','retail','hospitality','wellness'].includes(transfer.industry)) form.elements.industry.value=transfer.industry;
+    if (/^#[0-9a-f]{6}$/i.test(transfer.accent)) form.elements.accent.value=transfer.accent;
+    if (form.checkValidity()) update();
+  }
+} catch {}

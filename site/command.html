@@ -57,6 +57,30 @@
 <output id="delivery-status" aria-live="polite"></output>
 <pre id="delivery-timeline"></pre>
 </section>
+<section class="launch-panel" id="specialists" hidden>
+<h2 data-af="PRIME-spesialiste">PRIME specialists</h2>
+<p data-af="Plaas ’n begrensde taak in die tou. Deel slegs openbare besonderhede. Goedkeuring aanvaar die uitset vir hersiening; dit publiseer, stuur en betaal niks.">Queue a bounded task. Share public information only. Acceptance records a reviewed result for internal use.</p>
+<form id="specialist-form">
+<label><span data-af="Spesialis">Specialist</span><select name="specialist" required></select></label>
+<p id="specialist-hint"></p>
+<label><span data-af="Gekoppelde kliëntwerkvloei">Linked delivery workflow</span><select name="workflow"></select></label>
+<label><span data-af="Goedgekeurde openbare bron">Approved public source</span><input name="source" type="url" maxlength="730"></label>
+<label><span data-af="Openbare taakbesonderhede">Public task details</span><textarea name="notes" maxlength="400"></textarea></label>
+<label class="launch-actions"><input name="consent" type="checkbox"><span data-af="Ek mag hierdie openbare besonderhede vir dié taak met Groq deel">I may send these public details to Groq for this task</span></label>
+<div class="launch-actions"><button type="submit" class="btn small" data-af="Plaas taak in tou">Queue task</button><button id="specialist-run" type="button" data-af="Voer volgende taak uit">Run next task</button><button id="specialist-refresh" type="button" data-af="Herlaai tou">Refresh queue</button></div>
+</form>
+<label><span data-af="Taakgeskiedenis">Task history</span><select id="specialist-jobs"></select></label>
+<div class="launch-actions"><button id="specialist-accept" type="button" hidden data-af="Aanvaar vir interne gebruik">Accept for internal use</button><button id="specialist-cancel" type="button" hidden data-af="Kanselleer taak in tou">Cancel queued task</button></div>
+<output id="specialist-status" aria-live="polite"></output>
+<pre id="specialist-result"></pre>
+</section>
+<section class="launch-panel" id="customer-support" hidden>
+<h2 data-af="Versoek ondersteuning">Request support</h2>
+<form id="support-form"><label><span data-af="Onderwerp">Subject</span><input name="subject" maxlength="100" required></label>
+<label><span data-af="Besonderhede">Details</span><textarea name="details" maxlength="1500" required></textarea></label>
+<button type="submit" class="btn small" data-af="Teken ondersteuningsversoek aan">Record support request</button></form>
+<output id="support-status" aria-live="polite"></output>
+</section>
 <section class="launch-panel" id="workspace-records" hidden>
 <h2 data-af="Inskrywings">Records</h2>
 <button id="workspace-export" type="button" data-af="Laai sigbare inskrywings af">Export visible records</button>

@@ -49,6 +49,7 @@ not_found = (output / "404.html").read_text()
     .replace('href="/"', 'href="/af/"').replace('BACK TO', 'TERUG NA'))
 
 extra = {
+    "modules": ("Infinity X Modules", "Infinity X-gereedskap", "Maak die nege Infinity X-gereedskap op een plek oop."),
     "factory": ("Website Factory", "Webwerfbouer", "Ontwerp, toets en laai ’n selfoonvriendelike besigheidswebwerf af."),
     "regions": ("Web design in the Free State", "Webontwerp in die Vrystaat", "Webwerfbeplanning vanuit Bethlehem vir ondernemings regoor die Vrystaat."),
     "command": ("Private workspace", "Privaat werkruimte", ""),
@@ -71,7 +72,7 @@ for key, (english, afrikaans, description) in extra.items():
     (af / path.name).write_text(seo(localized, f"/{key}", "af"))
 
 studio_af = (af / "studio.html").read_text()
-(af / "studio.html").write_text(studio_af.replace('href="/factory"', 'href="/af/factory"').replace('href="/command"', 'href="/af/command"'))
+(af / "studio.html").write_text(studio_af.replace('href="/factory"', 'href="/af/factory"').replace('href="/command"', 'href="/af/command"').replace('href="/modules"', 'href="/af/modules"'))
 
 from hashlib import sha256
 digest = sha256()

@@ -9,7 +9,7 @@ base = "https://prime8pixels.pages.dev/"
 expected = {
     "index.html", "i18n.js", "opportunity.js", "opportunity-model.mjs", "studio.html", "style.css", "studio.css", "app.js", "pricing.mjs", "studio.js",
     "prime8pixels-share.jpg", "mascot.webp", "404.html", "_headers", "favicon.ico",
-    "factory.html", "factory.js", "factory-model.mjs", "command.html", "command.js", "regions.html",
+    "modules.html", "factory.html", "factory.js", "factory-model.mjs", "command.html", "command.js", "regions.html",
     "launch.css", "pwa.js", "sw.js", "manifest.webmanifest", "app-icon-192.png", "app-icon-512.png",
     "robots.txt", "sitemap.xml", "_routes.json",
 }
@@ -49,7 +49,7 @@ for name, page in pages.items():
         path = unquote(resolved.path.lstrip("/")) or "index.html"
         if path.endswith("/"):
             path += "index.html"
-        if path.removeprefix("af/") in {"studio", "factory", "regions", "command"}:
+        if path.removeprefix("af/") in {"studio", "factory", "regions", "command", "modules"}:
             path += ".html"
         assert (output / path).is_file(), f"Missing file for {url} in {name}"
         if resolved.fragment:

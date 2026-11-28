@@ -14,6 +14,8 @@ import * as workspace from '../functions/api/workspace.js';
 import { renderWebsite } from '../site/factory-model.mjs';
 import * as delivery from '../functions/api/delivery.js';
 import { calculateQuote } from '../site/pricing.mjs';
+import * as specialistApi from '../functions/api/specialists.js';
+import { specialists } from '../functions/lib/specialist-catalog.mjs';
 import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
 
@@ -25,6 +27,7 @@ sql.exec(readFileSync(new URL('../migrations/003-conversions.sql', import.meta.u
 sql.exec(readFileSync(new URL('../migrations/004-resilience.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/005-workspace.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/006-delivery.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/007-specialists.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -330,3 +333,63 @@ try {
   assert.equal((await draftRequest(structured)).status,502);
 } finally { globalThis.fetch = originalFetch; }
 console.log('End-to-end delivery approval, credential revocation, linked milestone and validated PRIME JSON passed');
+
+const specialistEnv={...env,PRIME_ENABLED:'true',GROQ_API_KEY:'mock',GROQ_MODEL:'mock',SPECIALISTS_ENABLED:'true'};
+const specialistPost=(data,token=operator)=>specialistApi.onRequestPost({env:specialistEnv,request:makeRequest('specialists',{token,data})});
+const specialistGet=token=>specialistApi.onRequestGet({env:specialistEnv,request:makeRequest('specialists',{token})});
+assert.equal(Object.keys(specialists).length,21);
+assert.equal(new Set(Object.values(specialists).map(spec=>spec[0])).size,9);
+assert.equal((await specialistGet(customer)).status,401);
+assert.equal((await specialistPost({action:'queue',specialist:'website_diagnostics',language:'en',source:'https://169.254.169.254/'})).status,400);
+assert.equal((await specialistPost({action:'queue',specialist:'website_diagnostics',language:'en',source:origin+'/command'})).status,400);
+assert.equal((await specialistPost({action:'queue',specialist:'copywriting',language:'en',notes:'An unconfirmed prompt'})).status,400);
+assert.equal((await specialistPost({action:'queue',specialist:'copywriting',language:'en',publicConsent:true,notes:'The email is fixture@example.com'})).status,400);
+const job=await (await specialistPost({action:'queue',specialist:'opportunity_scoring',language:'en',workflow:entry.id})).json();
+assert.equal(job.state,'queued');
+assert.equal((await specialistPost({action:'accept',id:job.id})).status,409);
+assert.equal((await specialistPost({action:'run'},secondOperator)).status,200);
+assert.deepEqual((await (await specialistGet(secondOperator)).json()).jobs,[]);
+assert.equal((await (await specialistPost({action:'run'})).json()).state,'review');
+let jobView=await (await specialistGet(operator)).json();
+assert.equal(JSON.parse(jobView.jobs.find(row=>row.id===job.id).result).score,100);
+assert.deepEqual(new Set(jobView.events.map(event=>event.state)),new Set(['queued','running','review']));
+assert.equal((await specialistPost({action:'accept',id:job.id},secondOperator)).status,409);
+assert.equal((await (await specialistPost({action:'accept',id:job.id})).json()).state,'accepted');
+
+const priorFetch=globalThis.fetch;
+try {
+  let calls=0;
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
+    const data=JSON.parse(options.body);
+    assert.match(data.messages[0].content,/brand voice/);
+    calls++;
+    return Response.json({usage:{total_tokens:42},choices:[{message:{content:JSON.stringify({
+      headline:'Brand notes',draft:'Verified example copy.',recommendations:[],assumptions:[],
+    })}}]});
+  };
+  const queued=await (await specialistPost({action:'queue',specialist:'brand_development',language:'en',publicConsent:true,
+    notes:'Prepare a concise draft for a public furniture workshop.'})).json();
+  assert.equal((await (await specialistPost({action:'run'})).json()).state,'review');
+  assert.equal(calls,1);
+  jobView=await (await specialistGet(operator)).json();
+  assert.equal(JSON.parse(jobView.jobs.find(row=>row.id===queued.id).result).type,'groq-draft');
+  const cancelled=await (await specialistPost({action:'queue',specialist:'lead_verification',language:'en',workflow:entry.id})).json();
+  assert.equal((await (await specialistPost({action:'cancel',id:cancelled.id})).json()).state,'cancelled');
+} finally { globalThis.fetch=priorFetch; }
+const leased=await (await specialistPost({action:'queue',specialist:'lead_verification',language:'en',workflow:entry.id})).json();
+sql.prepare("UPDATE specialist_jobs SET state='running',lease='fixture',lease_until=? WHERE id=?").run(now-10,leased.id);
+assert.equal((await (await specialistPost({action:'run'})).json()).state,'idle');
+assert.equal(sql.prepare('SELECT failure FROM specialist_jobs WHERE id=?').get(leased.id).failure,'lease-expired');
+
+const supportEnv={...env,WORKSPACE_ENABLED:'true'};
+const supportRequest=(body,token)=>workspace.onRequestPost({env:supportEnv,request:makeRequest('workspace',{data:body,token})});
+const draftTicket={action:'request-support',kind:'support',state:'open',title:'Synthetic support question',
+  description:'Please review the draft after setup.',visible:true,amount:0};
+assert.equal((await supportRequest({...draftTicket,visible:false},customer)).status,403);
+assert.equal((await supportRequest(draftTicket,customer)).status,201);
+const aRecords=await (await workspace.onRequestGet({env:supportEnv,request:makeRequest('workspace',{token:customer})})).json();
+assert.ok(aRecords.records.some(row=>row.title===draftTicket.title));
+const bRecords=await (await workspace.onRequestGet({env:supportEnv,request:makeRequest('workspace',{token:operator})})).json();
+assert.ok(!bRecords.records.some(row=>row.title===draftTicket.title));
+console.log('Specialist queue, lease recovery, outbound boundaries, tenant guards and customer support passed');

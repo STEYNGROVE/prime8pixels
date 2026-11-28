@@ -293,6 +293,42 @@ async function verify() {
     assert.equal(await phonePage.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth),true);
     await android.close();
     console.log('Android Pixel 7 Chromium emulation: Afrikaans touch navigation, Factory and quote passed');
+    const toolsPage=await browser.newPage();
+    for (const prefix of ['', '/af']) {
+      await toolsPage.goto(new URL(prefix+'/modules',base).href);
+      assert.equal(await toolsPage.locator('.module-grid section').count(),9);
+      const entries=await toolsPage.locator('.module-grid h2 a').evaluateAll(links=>links.map(link=>link.href));
+      for (const entry of entries) {
+        const path=new URL(entry);
+        assert.ok(path.pathname.startsWith(prefix+'/'));
+        const response=await toolsPage.goto(entry);
+        assert.equal(response.status(),200);
+        assert.equal(await toolsPage.locator(path.hash).count(),1);
+      }
+    }
+    await toolsPage.goto(new URL('/studio#concept',base).href);
+    await toolsPage.locator('#industry').selectOption('salon');
+    await toolsPage.locator('#concept-name').fill('Module test salon');
+    await toolsPage.locator('#concept-factory').click();
+    await toolsPage.waitForURL(url=>url.pathname==='/factory');
+    assert.equal(await toolsPage.locator('[name=business]').inputValue(),'Module test salon');
+    assert.equal(await toolsPage.locator('[name=industry]').inputValue(),'wellness');
+    for (const format of ['facebook','instagram','short','poster','launch','seo','calendar','description']) {
+      await toolsPage.locator('#marketing-format').selectOption(format);
+      await toolsPage.locator('#marketing-build').click();
+      assert.ok((await toolsPage.locator('#marketing-copy').inputValue()).length>5);
+    }
+    const [post]=await Promise.all([toolsPage.waitForEvent('download'),toolsPage.locator('#marketing-export').click()]);
+    assert.match(await text(await post.createReadStream()),/Module test salon/);
+    await toolsPage.goto(new URL('/studio#growth',base).href);
+    assert.equal(await toolsPage.locator('#growth-export').isDisabled(),true);
+    for (const [id,input] of Object.entries({visitors:'100',conversion:'2',sale:'500',cost:'100'})) await toolsPage.locator('#'+id).fill(input);
+    const [scenario]=await Promise.all([toolsPage.waitForEvent('download'),toolsPage.locator('#growth-export').click()]);
+    assert.match(await text(await scenario.createReadStream()),/Scenario only/);
+    await toolsPage.locator('#automation-run').click();
+    const [plan]=await Promise.all([toolsPage.waitForEvent('download'),toolsPage.locator('#automation-export').click()]);
+    assert.match(await text(await plan.createReadStream()),/Simulation review plan/);
+    console.log('Nine bilingual module destinations, industry transfer, all social formats and bounded exports passed');
     assert.deepEqual(errors, []);
     console.log('Browser layout and mascot checks passed at six viewport widths');
   } finally {

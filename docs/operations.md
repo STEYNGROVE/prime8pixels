@@ -53,3 +53,11 @@ The score weights evidence type, days since verification and the operator's serv
 Daily maintenance marks up to 25 overdue reviews and attempts at most one scheduled Overpass refresh category per UTC day, rotating among the currently configured categories. It sends no follow-up message. Provider failures leave available verified snapshots in use within their freshness window.
 
 PRIME returns provider drafts with a locally validated data shape. It has no ability to approve, publish, transfer money, write CRM records, browse targets or send messages. Its Factory integration sends the entered business name, industry and public description only after opt-in. Use the deterministic calculator for authoritative prices.
+
+## Module directory and specialist queue
+
+Open `/modules` or `/af/modules` for the public directories. Each module links to its tool and to the protected Command Centre specialist queue. A queued job can reference a delivery workflow in the same tenant. Proof-only tasks read a bounded source snapshot, recorded evidence or a passive audit of an approved origin. Groq tasks use explicitly approved public notes and produce reviewable drafts. The operator's acceptance marks the artifact for internal use and cannot send, publish or authorize payment.
+
+Operators can run one task at a time. Maintenance claims at most one scheduled job per UTC day and recovers expired leases without repeating an in-flight task. Queued, running and terminal states are logged. The existing Groq request budget also applies to model-backed tasks. A failed provider job is visible and can be reviewed before a new request is queued. Review queue status in `/command#specialists`.
+
+Customer support requests use the tenant's protected workspace and a separate daily quota. Customers can create a support request within their own tenant and cannot choose a billing amount, modify an existing record, or write into another tenant.

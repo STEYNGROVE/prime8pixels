@@ -1,3 +1,4 @@
+import { runSpecialist } from '../lib/specialist-worker.mjs';
 import { discover, categories } from '../lib/discovery.mjs';
 import { digest, json } from '../lib/http.mjs';
 
@@ -48,7 +49,17 @@ export async function onRequestPost({ request, env }) {
         catch { refresh = { category, mode:'unavailable' }; }
       }
     }
-    return json({ completed: true, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
+    let specialist = null;
+    if (env.SPECIALISTS_ENABLED==='true' && env.SPECIALISTS_SCHEDULED==='true') {
+      const bucket=Math.floor(now/86400)*86400;
+      const lease=await env.STUDIO_DB.prepare(`INSERT INTO quota VALUES ('specialist-schedule',?,1)
+        ON CONFLICT DO NOTHING RETURNING hits`).bind(bucket).first();
+      if (lease) {
+        try { specialist=(await runSpecialist(env,new URL(request.url).origin)).state; }
+        catch { specialist='execution-failed'; }
+      }
+    }
+    return json({ completed: true, specialist, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

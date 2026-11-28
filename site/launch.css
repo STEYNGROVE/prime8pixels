@@ -18,3 +18,7 @@
 @media (max-width: 760px) { .factory-grid { grid-template-columns: minmax(0,1fr); } }
 .launch label input[type=checkbox] { width: 20px; min-height: 20px; }
 .launch label.launch-actions { display: flex; flex-wrap: wrap; align-items: center; }
+.module-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 16px; }
+.module-grid .launch-panel { margin-block: 0; }
+.module-grid .launch-panel h2 { font-size: clamp(25px,3vw,37px); letter-spacing: -.025em; }
+.module-specialist { color: var(--lime); }

@@ -1,4 +1,4 @@
-import { digest, json, readJson } from '../lib/http.mjs';
+import { digest, json, readJson, takeQuota } from '../lib/http.mjs';
 
 const kinds = ['customer','contact','quote','proposal','requirement','milestone','approval','revision','support','subscription','renewal','communication','invoice','revenue','cost','feedback'];
 const moneyKinds = ['quote','proposal','subscription','invoice','revenue','cost'];
@@ -76,9 +76,13 @@ export async function onRequestPost({ request, env }) {
   try {
     const actor = await identity(request, db);
     if (!actor) return json({ error: 'authentication required' }, 401);
-    if (actor.role !== 'operator') return json({ error: 'operator required' }, 403);
     const tenant = actor.tenant_id;
     const now = Math.floor(Date.now()/1000);
+    if (actor.role !== 'operator') {
+      if (data.action!=='request-support' || data.kind!=='support' || data.state!=='open' || data.id!==undefined ||
+          data.visible!==true || data.amount!==0 || date || !description) return json({error:'operator required'},403);
+      if (!await takeQuota(db,'portal-support',now,200,86400,tenant,env.QUOTA_SECRET,5)) return json({error:'quota'},429);
+    }
     const visible = Number(data.visible === true);
     const updating = data.id !== undefined;
     if (updating && (typeof data.id !== 'string' || !/^[0-9a-f-]{36}$/.test(data.id) ||
