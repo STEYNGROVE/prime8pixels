@@ -14,4 +14,5 @@ for (const link of document.querySelectorAll('[data-language]')) {
   });
 }
 if (isAfrikaans) storeLanguage('af');
-else if (preferredLanguage() === 'af' && location.pathname === '/' && !location.hash) location.replace('/af/');
+else if (preferredLanguage() === 'af' && !location.hash &&
+    (location.pathname === '/' || location.pathname === '/studio')) location.replace('/af' + location.pathname);

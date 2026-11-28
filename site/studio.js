@@ -272,6 +272,7 @@ async function setupAccountFeatures() {
   byId('portal').hidden = !features.portal;
   byId('updates').hidden = !features.crm;
   byId('prospect-save').hidden = !features.prospects;
+  byId('prospect-list').hidden = !features.prospects;
   byId('prospect-auth').hidden = !features.prospects;
 }
 let portalRequest;
@@ -568,5 +569,22 @@ byId('prospect-save').addEventListener('click', async () => {
     else status.textContent = message('Reviewed prospect saved in your CRM.', 'Hersiene vooruitsig is in jou CRM gestoor.');
   } catch {
     status.textContent = message('The prospect could not be saved.', 'Die vooruitsig kon nie gestoor word nie.');
+  }
+});
+
+byId('prospect-list').addEventListener('click', async () => {
+  const status = byId('prospect-status');
+  const token = byId('prospect-token').value.trim();
+  byId('prospect-token').value = '';
+  byId('prospect-records').replaceChildren();
+  try {
+    const response = await fetch('/api/prospects', { headers: { Authorization: 'Bearer ' + token } });
+    if (!response.ok) throw new Error();
+    const { prospects } = await response.json();
+    list(byId('prospect-records'), prospects.map(row => [row.business_name, row.source_url, row.evidence, row.opportunity].join(' · ')));
+    status.textContent = prospects.length ? message('Saved prospects loaded.', 'Gestoorde vooruitsigte is gelaai.')
+      : message('There are no saved prospects for this operator.', 'Daar is geen gestoorde vooruitsigte vir hierdie operateur nie.');
+  } catch {
+    status.textContent = message('Could not load records. Check the operator access code.', 'Kon nie inskrywings laai nie. Gaan die operateurtoegangskode na.');
   }
 });

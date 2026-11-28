@@ -67,7 +67,7 @@
 </div>
 </section>
 <section class="panel" id="evidence">
-<h2 data-af="HTML-kontrole">HTML diagnostics</h2>
+<h2 data-af="Webwerf- en HTML-kontroles">Website and HTML diagnostics</h2>
 <p data-af="Plak die bronkode van ’n bladsy wat jy mag hersien. Die kontrole loop plaaslik en laai geen URL’s of hulpbronne nie.">Paste source from a page you have permission to review. Checks run locally and fetch no URLs or resources.</p>
 <form id="live-audit" hidden>
 <label><span data-af="Openbare HTTPS-URL">Public HTTPS URL</span><input type="url" id="audit-url" maxlength="1000" placeholder="https://prime8pixels.pages.dev/" required></label>
@@ -128,15 +128,15 @@
 <label><span data-af="Geverifieerde waarneming">Verified observation</span><textarea id="research-evidence" maxlength="600" required></textarea></label>
 <label><span data-af="Voorgestelde verbetering">Suggested improvement</span><textarea id="research-opportunity" maxlength="600" required></textarea></label>
 <label class="check"><input id="research-reviewed" type="checkbox" required><span data-af="Ek het die openbare bron hersien en geen persoonlike besonderhede ingesluit nie.">I reviewed the public source and included no personal details.</span></label>
-<div class="tools"><button type="submit" data-af="Berei konsep en konsepboodskap voor">Prepare concept and outreach draft</button><button id="prospect-save" type="button" hidden data-af="Stoor in CRM">Save in CRM</button></div>
+<div class="tools"><button type="submit" data-af="Berei konsep en konsepboodskap voor">Prepare concept and outreach draft</button><button id="prospect-save" type="button" hidden data-af="Stoor in CRM">Save in CRM</button><button id="prospect-list" type="button" hidden data-af="Wys CRM-inskrywings">View saved prospects</button></div>
 </form>
 <label id="prospect-auth" hidden><span data-af="Operateur se toegangskode">Operator access code</span><input id="prospect-token" type="password" maxlength="64" autocomplete="off"></label>
-<p id="prospect-status" role="status"></p>
+<p id="prospect-status" role="status"></p><ul id="prospect-records" aria-live="polite"></ul>
 <label id="outreach-label" hidden><span data-af="Konsepboodskap vir menslike goedkeuring">Draft for human approval</span><textarea id="outreach" rows="6"></textarea></label>
 </section>
 <section class="panel wide" id="privacy">
 <h2 data-af="Privaatheid">Privacy</h2>
-<p data-af="Konsepte, berekeninge en HTML-kontroles bly op hierdie bladsy. As jy ’n konsep na die kwotasie oordra, bly dit tydelik in dieselfde oortjie. Aflaaie bly op jou toestel. WhatsApp is ’n eksterne diens. Opsionele omskakelingstellings bly op hierdie toestel en kan uitgevee of afgeskakel word.">Concepts, calculations and HTML checks stay on this page. Sending a concept to the quote form uses temporary storage in this tab. Downloads stay on your device. WhatsApp is an external service. Optional conversion counts stay on this device and can be cleared or disabled.</p>
+<p data-af="Konsepte, berekeninge en HTML-kontroles bly op hierdie bladsy. As jy ’n konsep na die kwotasie oordra, bly dit tydelik in dieselfde oortjie. Aflaaie bly op jou toestel. WhatsApp is ’n eksterne diens. As jy instem, stuur die webwerf slegs die soort omskakeling vir daaglikse totale. Dit hou geen gebeurtenisse per besoeker nie. Wanneer jy toestemming intrek, stop verdere deling en word plaaslike tellings uitgevee.">Concepts, calculations and HTML checks stay on this page. Sending a concept to the quote form uses temporary storage in this tab. Downloads stay on your device. WhatsApp is an external service. If you opt in, the site sends only the type of conversion for daily totals. It keeps no per-visitor events. Stopping consent ends future sharing and clears local counts.</p>
 <p data-af="Kontak prime8pixels via die webwerf se WhatsApp-skakel vir privaatheidsnavrae of versoeke oor inligting wat jy gedeel het.">Use the site's WhatsApp contact for privacy enquiries or requests about information you shared.</p>
 </section>
 </div>

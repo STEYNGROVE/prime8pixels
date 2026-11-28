@@ -140,6 +140,10 @@ function recordConversion(event) {
     counts[event] = Math.min((Number(counts[event]) || 0) + 1, 10000);
     localStorage.setItem(countsKey, JSON.stringify(counts));
   } catch {}
+  fetch('/api/conversions', {
+    method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event, consent: true }),
+  }).catch(() => {});
 }
 for (const link of document.querySelectorAll('a[href^="https://wa.me/"]')) {
   link.addEventListener('click', () => recordConversion(link === whatsappQuote ? 'quote' : 'enquiry'));

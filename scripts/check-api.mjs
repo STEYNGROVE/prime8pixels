@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import * as prime from '../functions/api/prime.js';
 import * as portal from '../functions/api/projects.js';
 import * as leads from '../functions/api/leads.js';
+import * as conversion from '../functions/api/conversions.js';
 import * as prospects from '../functions/api/prospects.js';
 import { publicUrl, auditOwn } from '../functions/api/audit.js';
 import { digest, takeQuota } from '../functions/lib/http.mjs';
@@ -12,6 +13,7 @@ const sql = new DatabaseSync(':memory:');
 sql.exec('PRAGMA foreign_keys=on');
 sql.exec(readFileSync(new URL('../migrations/001-studio.sql', import.meta.url), 'utf8'));
 sql.exec(readFileSync(new URL('../migrations/002-acquisition.sql', import.meta.url), 'utf8'));
+sql.exec(readFileSync(new URL('../migrations/003-conversions.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(query) {
     return { bind(...args) {
@@ -149,3 +151,11 @@ assert.equal((await prospects.onRequestGet({ env: prospectEnv, request: makeRequ
 const reviewed = await prospects.onRequestGet({ env: prospectEnv, request: makeRequest('prospects', { token: operator }) });
 assert.equal((await reviewed.json()).prospects[0].source_url, prospectData.source);
 console.log('Audit origin and redirect protections, prospect permissions and duplicate prevention passed');
+
+const eventEnv = { ...env, CONVERSIONS_ENABLED: 'true' };
+const track = data => conversion.onRequestPost({ env: eventEnv, request: makeRequest('conversions', { data }) });
+assert.equal((await track({ consent: false, event: 'proposal' })).status, 400);
+assert.equal((await track({ consent: true, event: 'other' })).status, 400);
+assert.equal((await track({ consent: true, event: 'proposal' })).status, 204);
+assert.deepEqual({ ...sql.prepare('SELECT event,count FROM conversion_totals').get() }, { event: 'proposal', count: 1 });
+console.log('Anonymous conversion aggregation and opt-in checks passed');
