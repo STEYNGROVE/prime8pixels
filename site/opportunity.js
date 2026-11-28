@@ -28,15 +28,27 @@ get('qualify').addEventListener('input', event => {
 });
 
 function indicators(report) {
-  return fromAudit(report).map(({ kind, indicator }) => ({
+  return fromAudit(report).map(({ kind, indicator, detail }) => ({
     kind,
     evidence: {
       viewport: lang('The measured HTML contained no device-width viewport declaration. Browser layout still needs review.', 'Die gemete HTML het geen toestelwydte-viewport nie. Hersien die uitleg nog in ’n blaaier.'),
       title: lang('The measured HTML contained no title element.', 'Die gemete HTML het geen titelelement bevat nie.'),
       description: lang('The measured HTML contained no populated meta description.', 'Die gemete HTML het geen ingevulde metabeskrywing bevat nie.'),
+      'booking-links': lang('No booking-related link URL or accessible label matched on this page. Other pages or scripts may offer booking.', 'Geen besprekingskakel-URL of toeganklike etiket het op hierdie bladsy ooreengestem nie. Ander bladsye of skripte kan besprekings bied.'),
+      'catalogue-links': lang('No catalogue-related link URL or accessible label matched on this page. Other pages or scripts may offer a catalogue.', 'Geen katalogusskakel-URL of toeganklike etiket het op hierdie bladsy ooreengestem nie. Ander bladsye of skripte kan ’n katalogus bied.'),
+      'enquiry-links': lang('The inspected HTML contained no forms or matching customer contact links. Other channels may exist.', 'Die nagegane HTML het geen vorms of ooreenstemmende kliëntekontakskakels bevat nie. Ander kanale kan bestaan.'),
+      forms: lang('Forms found: ', 'Vorms gevind: ') + detail + lang('. The current processing workflow was not measured.', '. Die huidige verwerkingsvloei is nie gemeet nie.'),
+      modified: lang('The page declares an article modification date older than a year: ', 'Die bladsy verklaar ’n artikelwysigingsdatum ouer as ’n jaar: ') + detail,
     }[indicator],
-    opportunity: kind === 'mobile' ? lang('Test the layout on a narrow screen and add an appropriate viewport.', 'Toets die uitleg op ’n smal skerm en voeg ’n gepaste viewport by.') :
-      lang('Review page metadata and update the title and description as needed.', 'Hersien die bladsy se metadata en werk die titel en beskrywing by soos nodig.'),
+    opportunity: {
+      mobile: lang('Test the layout on a narrow screen and add an appropriate viewport.', 'Toets die uitleg op ’n smal skerm en voeg ’n gepaste viewport by.'),
+      seo: lang('Review page metadata and update the title and description as needed.', 'Hersien die bladsy se metadata en werk die titel en beskrywing by soos nodig.'),
+      booking: lang('Confirm the current booking process. Trial a booking path if it fits the business.', 'Bevestig die huidige besprekingsproses. Toets ’n besprekingspad indien dit pas.'),
+      catalogue: lang('Confirm how customers find products before proposing a catalogue.', 'Bevestig hoe kliënte produkte vind voordat jy ’n katalogus voorstel.'),
+      enquiry: lang('Review the full contact journey on a phone before proposing an enquiry channel.', 'Hersien die volledige kontakroete op ’n selfoon voordat jy ’n navraagkanaal voorstel.'),
+      automation: lang('Ask where enquiries go and whether routing or follow-up repeats manually.', 'Vra waarheen navrae gaan en of roetering of opvolg handmatig herhaal.'),
+      outdated: lang('Confirm which details still apply and refresh information that changed.', 'Bevestig watter besonderhede nog geld en werk veranderde inligting by.'),
+    }[kind],
   }));
 }
 
@@ -47,7 +59,8 @@ function auditActions() {
   panel.replaceChildren(...findings.map(finding => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = (finding.kind === 'mobile' ? lang('Review mobile indicator', 'Hersien mobiele aanwyser') : lang('Review SEO indicator', 'Hersien SEO-aanwyser'));
+    const label = kind.querySelector(`[value="${finding.kind}"]`).textContent;
+    button.textContent = lang('Review: ', 'Hersien: ') + label;
     button.addEventListener('click', () => {
       confidence.querySelector('[value="measured"]').hidden = false;
       measured = { ...finding, source: liveReport.url, date: today() };

@@ -10,12 +10,22 @@ export function qualify(kind) {
   return { packageIndex: packages[kind], needsShop: kind === 'catalogue' };
 }
 
-export function fromAudit(report) {
+export function fromAudit(report, now = Date.now()) {
   if (report?.source !== 'edge' || report.status !== 200 || report.truncated || !report.html) return [];
   const { html } = report;
   const findings = [];
   if (!html.viewport) findings.push({ kind: 'mobile', indicator: 'viewport' });
   if (!html.titles || !html.description) findings.push({ kind: 'seo', indicator: !html.titles ? 'title' : 'description' });
+  if (html.signals) {
+    const { booking, catalogue, enquiry, forms, modified } = html.signals;
+    if (!booking) findings.push({ kind: 'booking', indicator: 'booking-links' });
+    if (!catalogue) findings.push({ kind: 'catalogue', indicator: 'catalogue-links' });
+    if (!enquiry && !forms) findings.push({ kind: 'enquiry', indicator: 'enquiry-links' });
+    if (forms) findings.push({ kind: 'automation', indicator: 'forms', detail: forms });
+    if (modified && now - Date.parse(modified) > 365 * 86400 * 1000) {
+      findings.push({ kind: 'outdated', indicator: 'modified', detail: modified.slice(0, 10) });
+    }
+  }
   return findings;
 }
 

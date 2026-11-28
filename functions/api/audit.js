@@ -73,15 +73,31 @@ export async function auditOwn(input, fetcher = fetch, Rewriter = HTMLRewriter) 
     }
     const body = await readBounded(response, limit, true);
     const html = { titles: 0, description: false, canonical: false, headings: 0, images: 0,
-      missingAlt: 0, viewport: false, language: false };
+      missingAlt: 0, viewport: false, language: false,
+      signals: { booking: 0, catalogue: 0, enquiry: 0, forms: 0, modified: null } };
     const rules = new Rewriter()
       .on('title', { element() { html.titles++; } })
       .on('h1', { element() { html.headings++; } })
       .on('img', { element(element) { html.images++; if (!element.hasAttribute('alt')) html.missingAlt++; } })
       .on('html', { element(element) { html.language = Boolean(element.getAttribute('lang')?.trim()); } })
+      .on('form', { element() { html.signals.forms++; } })
+      .on('a[href]', { element(element) {
+        const href = element.getAttribute('href') || '';
+        const clue = href + ' ' + (element.getAttribute('aria-label') || '');
+        if (/\b(?:book(?:ing|ings)?|appointments?|besprekings?|afsprake)\b/i.test(clue)) html.signals.booking++;
+        if (/\b(?:shop|products?|catalog(?:ue)?|winkel|produkte|katalogus)\b/i.test(clue)) html.signals.catalogue++;
+        if (/^(?:mailto:|tel:)|(?:wa\.me\/)|\b(?:contact|enquiry|enquiries|kontak|navrae?)\b/i.test(clue)) html.signals.enquiry++;
+      } })
       .on('meta', { element(element) {
         const name = element.getAttribute('name')?.toLowerCase();
         const content = element.getAttribute('content') || '';
+        if (element.getAttribute('property') === 'article:modified_time' && /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(content)) {
+          const modified = Date.parse(content);
+          if (Number.isFinite(modified) && modified <= Date.now()) {
+            const iso = new Date(modified).toISOString();
+            if (!html.signals.modified || iso > html.signals.modified) html.signals.modified = iso;
+          }
+        }
         if (name === 'description' && content.trim()) html.description = true;
         if (name === 'viewport' && /width\s*=\s*device-width/i.test(content)) html.viewport = true;
       } })

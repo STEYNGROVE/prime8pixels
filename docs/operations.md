@@ -12,7 +12,7 @@ Use `python3 scripts/import-osm.py EXTRACT --source HTTPS_URL --as-of UTC_TIMEST
 
 ## Evidence and approvals
 
-The studio proposes mobile and SEO findings only from successful, complete, approved-host HTML audits. A missing directory tag is weak evidence and does not establish whether a website exists. Use independently verified observations for content age, bookings, catalogues, enquiries and process automation. Save the source, verification date and confidence with the opportunity. Packages and additions are calculated in the existing quote engine. The draft, report and proposal are review artefacts.
+The studio suggests reviews from successful, complete, approved-host HTML audits. Mobile, SEO, booking, catalogue, enquiry, form and declared modification-date indicators apply only to the inspected page. The presence of a form does not establish the underlying workflow. A missing directory tag is weak evidence and does not establish whether a website exists. Use independently verified observations for content age, bookings, catalogues, enquiries and process automation. Save the source, verification date and confidence with the opportunity. Packages and additions are calculated in the existing quote engine. The draft, report and proposal are review artefacts.
 
 ## Marketing privacy
 

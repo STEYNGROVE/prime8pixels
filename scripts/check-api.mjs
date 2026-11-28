@@ -172,6 +172,11 @@ assert.deepEqual(qualify('catalogue'), { packageIndex: 1, needsShop: true });
 assert.deepEqual(fromAudit({ source: 'edge', status: 200, truncated: false, html: { viewport: false, titles: 0, description: false } }),
   [{ kind: 'mobile', indicator: 'viewport' }, { kind: 'seo', indicator: 'title' }]);
 assert.deepEqual(fromAudit({ source: 'edge', status: 200, truncated: true, html: {} }), []);
+const htmlSignals = { viewport: true, titles: 1, description: true, signals: {
+  booking: 0, catalogue: 0, enquiry: 0, forms: 0, modified: '2020-01-01T00:00:00Z',
+} };
+assert.deepEqual(fromAudit({ source: 'edge', status: 200, truncated: false, html: htmlSignals })
+  .map(item => item.kind), ['booking', 'catalogue', 'enquiry', 'outdated']);
 assert.equal(nextDelay(1, 429, '600', now, 0), 600);
 
 const fetches = [];
