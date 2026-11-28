@@ -2,7 +2,7 @@ name: Check prime8pixels Pages build
 
 on:
   push:
-    branches: [main]
+    branches: [main, infinity-x]
   workflow_dispatch:
 
 concurrency:
@@ -17,6 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --disable-warning=ExperimentalWarning scripts/check-api.mjs
       - run: sh scripts/build-cloudflare.sh
       - run: npm install --no-save --package-lock=false playwright@1.65.1
       - run: npx playwright install --with-deps chromium
@@ -29,3 +33,13 @@ jobs:
             sleep 1
           done
           node scripts/check-browser.cjs
+      - run: |
+          python3 - <<'PY'
+          import gzip
+          from pathlib import Path
+          root = Path("cloudflare-dist")
+          files = ["studio.html", "studio.js", "studio.css", "style.css", "mascot.webp"]
+          size = sum(len(gzip.compress((root / name).read_bytes())) for name in files)
+          print(f"Studio local asset transfer budget: {size} bytes (gzip), limit 130000")
+          assert size <= 130000
+          PY

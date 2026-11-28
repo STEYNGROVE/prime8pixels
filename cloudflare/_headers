@@ -11,3 +11,9 @@
 
 /prime8pixels-share.jpg
   Cache-Control: public, max-age=86400
+
+/studio.css
+  Cache-Control: public, max-age=300
+
+/studio.js
+  Cache-Control: public, max-age=300

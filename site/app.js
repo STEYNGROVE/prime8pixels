@@ -77,3 +77,15 @@ form.addEventListener('submit', event => {
 });
 
 form.querySelector('button').disabled = false;
+
+// A concept stays in this tab until the visitor chooses to share it.
+try {
+  const concept = sessionStorage.getItem('prime8pixels-concept');
+  if (concept) {
+    const details = form.elements.namedItem('details');
+    if (!details.value) details.value = concept.slice(0, details.maxLength);
+    sessionStorage.removeItem('prime8pixels-concept');
+  }
+} catch {
+  // The quote and brief also work with browser storage disabled.
+}
