@@ -1,5 +1,23 @@
 # Infinity X test evidence
 
+Current engineering revision `38f973b76d78be2272e14febd9a04e1dad785d82` on `infinity-x-autonomous-v2`.
+
+| Current verification | Result |
+| --- | --- |
+| GitHub CI, counting suite entry points | 54 passed, 0 failed, 0 skipped. Includes all 49 standalone tests, API regression, Pages build, two Chromium scripts and asset transfer budget. |
+| SQLite backup and replay | All 28 migrations. Includes archived artifact deletion after the configured waiting period using a controlled test clock. |
+| Isolated Cloudflare D1 | Migrations 027 and 028 applied successfully after a pre-change Time Travel bookmark. Migrations 001–026 and remote restore were verified in the preceding certification. |
+| Current Cloudflare Pages and D1 | 34 HTTP checks passed with synthetic data. |
+| Temporary credentials | All three expired credentials returned HTTP 401. |
+| Current total | 91 passing suite entry points and HTTP checks, with zero final failures. Local repeats, migration counts and earlier certification are listed separately. |
+| Deferred | Physical Android, full live Groq orchestration, production release and field measurements. |
+
+The live preview verified exact-digest business fact and specification approvals, denial before approval, customer and foreign-tenant denial, idempotent package creation, seven package quality checks, fourteen localized pages, WhatsApp link rendering, archive and revocation, and gated deletion. Python opened the downloaded ZIP and checked CRC integrity. The ZIP SHA-256 matched the artifact record. The candidate also linked the artifact to design review, attached the approved fact digest to the Business quote, verified customer-only approval and created a project and inactive subscription draft. Chromium exercised the fact editor, localized interactive FAQ preview, ZIP download, specialist selectors and logout. These flows used synthetic business inputs.
+
+[Current candidate CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46225221274) · [Current Cloudflare preview](https://b66ee17f.prime8pixels.pages.dev/)
+
+## Previous operational certification
+
 Engineering revision `e001e61e35be09974508be26102658387c9a59d8` on `infinity-x-autonomous-v2`.
 
 | Environment and suite | Result | Scope |
