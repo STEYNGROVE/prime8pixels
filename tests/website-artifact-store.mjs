@@ -377,7 +377,8 @@ console.log('DIRECT APPROVAL DENIED: PASS');
 // to verify retrieval fails closed.
 
 sql.exec(`
- DROP TRIGGER website_artifact_immutable
+ DROP TRIGGER website_artifact_immutable;
+ DROP TRIGGER website_artifact_identity_lock;
 `);
 
 sql.prepare(`
