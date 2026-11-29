@@ -5,7 +5,7 @@ Statuses apply to the stated scope. Local synthetic verification and live releas
 | Capability | Status | Evidence and open scope |
 | --- | --- | --- |
 | Public production availability | IMPLEMENTED AND VERIFIED | English and Afrikaans home and Studio routes returned 200. Production serves the baseline release. |
-| Current release on Cloudflare preview | IMPLEMENTED AND VERIFIED | Manual retry deployed the candidate with a separate migrated `STUDIO_DB`. Private routes enforced application auth. Project-wide preview Access and Groq configuration remain open. |
+| Current release on Cloudflare preview | IMPLEMENTED AND VERIFIED | Manual retry deployed the candidate with a separate migrated `STUDIO_DB`. Private routes enforced application auth. Access protection now verified by unauthenticated redirects. An authorized automation session and matching preview Groq configuration remain open. |
 | Current release on production | BLOCKED | Release authorization and migrations remain pending. Production remains on main. |
 | Repository migration sequence 001–030 | IMPLEMENTED AND VERIFIED | SQLite applied all 30 and restored a backup. Isolated Cloudflare D1 exposed and verified the fix for migration 015, applied 001–026, and replayed 009–026 after a Time Travel restore. Isolated staging also accepted 027–030. |
 | D1 migration and control parity | PARTIAL | Disposable D1 passed schema, constraint, concurrency and Time Travel checks. Pages Functions verified the vault and delivery routes on D1. The production binding remains on 001–008. The authenticated renewal maintenance handler and held D1 restore/replay were verified. Full live specialist scheduling remains open. |
@@ -40,7 +40,7 @@ Statuses apply to the stated scope. Local synthetic verification and live releas
 | Repository-wide security certification | PARTIAL | Targeted review and tests recorded. Full independent review, deployment, retention and recovery acceptance remain open. |
 | Suite runner and development CI | IMPLEMENTED AND VERIFIED | Discovers standalone Node suites and runs existing API, build and browser checks on the named branch. See evidence for exact runs. |
 | Physical Android and field performance | BLOCKED | Browser emulation evidence only. A physical device and current-release field measurements were unavailable. |
-| Live specialist and commercial certification | BLOCKED | Live staging vault and quote-to-delivery checks passed with synthetic trial data. Full canonical specialist certification needs a preview Groq credential and reviewed inputs. |
+| Live specialist and commercial certification | BLOCKED | Live staging vault and quote-to-delivery checks passed with synthetic trial data. The 21-task staging run and first reviewer checkpoint exist. Full certification needs a verified preview Groq configuration, Access-authorized automation and reviewed inputs. |
 
 The approved prices are R2,500 setup and R250 monthly for Starter, R4,500 setup and R450 monthly for Business, and R7,500 setup and R750 monthly for Infinity. See [the pricing implementation](../site/pricing.mjs). Existing inventories include the [feature register](feature-register.json), [module certification](module-certification.json) and [operations runbook](operations.md).
 

@@ -1,6 +1,17 @@
 # Infinity X test evidence
 
-## Current renewal and privacy candidate
+## Live certification readiness
+
+Engineering revision `476a9d1953f2bc7ee2e9a0e282db278c41884da6`.
+
+- GitHub CI passed 55 entry points, with zero failures or CI skips. The local standalone suite passed 50, including the added certification-window, evidence and review gates.
+- Four HTTP checks passed. The preview Command Centre and PRIME routes returned the expected Access redirects, while the public production English and Afrikaans routes returned 200.
+- Two remote D1 checks passed. The application catalog matched all 159 SQLite objects (name and type), and no foreign-key violations were returned. This yields 61 checks for the current revision and readiness exercise, excluding repeated local runs.
+- The synthetic run holds 21 pending tasks and one evidence review. Live outputs from this run are zero. Groq runtime, live canonical progression, new package/commercial acceptance and the physical Android run were not exercised under the new Access policy. Earlier staging and production evidence remains below.
+
+[Certification preview](https://be44e2f0.prime8pixels.pages.dev/) · [Engineering CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46229552564)
+
+## Renewal and privacy candidate
 
 Engineering revision `e963be91689e8079f971d8e99e796913a4514272`.
 

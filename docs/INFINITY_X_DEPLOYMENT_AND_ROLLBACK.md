@@ -6,11 +6,11 @@
 | --- | --- |
 | GitHub development | `infinity-x-autonomous-v2` |
 | Cloudflare production | `main`, commit `667810b13139acf7795ed314bff4181a0152fff5` |
-| Candidate Cloudflare preview | Commit `e963be9`, successful manual deployment, migrated isolated D1 |
+| Candidate Cloudflare preview | Commit `476a9d1`, successful Access-protected manual deployment, migrated isolated D1 |
 | D1 | Preview now points to `prime8pixels-infinity-cert-20261129` at 030. Production continues to use its original 001–008 database. No production migration ledger was visible. |
 | Infrastructure changes | Preview-only deployment and bindings changed. D1 migrations and restore ran on a disposable database. Production deployment and configuration were preserved. |
 
-[Production](https://prime8pixels.pages.dev/) · [Production deployment](https://65819742.prime8pixels.pages.dev/) · [Candidate preview](https://2a2dabf4.prime8pixels.pages.dev/)
+[Production](https://prime8pixels.pages.dev/) · [Production deployment](https://65819742.prime8pixels.pages.dev/) · [Candidate preview](https://be44e2f0.prime8pixels.pages.dev/)
 
 ## Migration order and release
 
@@ -53,3 +53,7 @@ The existing `Infinity X production checks` GitHub workflow calls the authentica
 - Restore into a quarantine environment. Disconnect or block every other deployment and API serving that database, including older immutable Pages preview URLs. Set `PRIVACY_RESTORE_HOLD=true`, redeploy the guard-enabled build and verify the ordinary APIs return 503. Enable `PRIVACY_ERASURE_ENABLED=true` for the drill and pin the trusted journal hash with `PRIVACY_RESTORE_LEDGER_SHA256`. Verify production and quarantine bindings before restoring.
 - After restore, ensure migrations 029–030 and tenant credentials are available in quarantine. With the proper tenant operator bearer and same-origin JSON, POST to `/api/privacy` with an `action` of `replay`, `confirmed: true`, and the original ledger text in `ledger`. Verify the returned count and hash against the independent ledger. For each recorded entry still present, check `/api/privacy?view=verify&fact=FACT_ID` for verified erasure. Repeat for each affected tenant. Retain the result and keep the hold in place on any mismatch.
 - Only after the authorized restore review, clear the hold and pinned digest, disable test erasure settings, expire temporary credentials and validate ordinary and forbidden API routes. Keep erasure disabled during production migration and rollback unless its policy is separately approved.
+
+## Live certification controls
+
+The active preview permits manual QA task preparation for `qa-certification-live` during its 48-hour certification window. Ordinary scheduled progression remains disabled for the QA tenant. Keep the private Access policy and operator/customer credentials separate. Confirm `GROQ_API_KEY` as a Preview secret, `GROQ_MODEL` as an enabled Free model and `PRIME_ENABLED=true` on the successful preview deployment rather than only in project settings. Verify project and model budgets before sending inference. No staged inference was sent while the configured account limits were unverified.

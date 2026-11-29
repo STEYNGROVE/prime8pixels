@@ -12,7 +12,7 @@
 - Existing diagnostic tests cover allowlisted origins and redirect validation. The security specialist is restricted to passive HTTP header observations on approved sources.
 - Local backup and restored database integrity passed. Isolated Cloudflare D1 passed Time Travel rollback to migration 008, migration replay, scheduler lock fencing, concurrent authorization, expiry, audit immutability and revocation. Pages-backed vault and commercial authorization checks passed on the candidate. Account-wide permissions and production monitoring for this release remain unverified.
 
-- Three temporary staging credentials were expired and returned 401 when retried. The candidate uses application-level authentication for private routes. Cloudflare Access for the entire preview remains an owner-controlled release gate.
+- Three temporary staging credentials were expired and returned 401 when retried. The candidate uses application-level authentication for private routes. Cloudflare Access now challenges unauthenticated preview requests. The application still requires its own tenant credentials after Access.
 - Artifact comparisons require both versions to be visible in the same tenant and workflow and share the preview approval and revocation gates.
 - The emergency controls are environment-scoped. The orchestration pause stops scheduled progression. Turning off Infinity closes the vault API, and turning off specialist scheduling and PRIME closes their scheduled and inference paths. Confirm these toggles in a running preview before release.
 
@@ -23,6 +23,8 @@
 - The privacy lifecycle authorizes a specific tenant and fact digest. Known derived records are identified by stored provenance, not broad text matches. Correction requires an approved newer version of the same candidate. Erasure preserves record identity and authorization metadata while removing the payload, source, linked package content and linked commercial fact copy. Personal-data indicators are a triage aid for operator review.
 - The restore hold fails closed at the Pages API middleware. Replay requires an operator of the same tenant and a SHA-256 pinned in preview configuration from the independently saved journal. Live D1 verification rejected a modified journal and a foreign operator, then verified the re-erasure. Replay does not remove the hold.
 - Renewal schedules and projected values have no payment or outbound transport. The operator controls lifecycle and exact-amount quote approval. The scheduled handler uses the existing maintenance authorization.
+
+- The certification action is limited to the named, expiring QA tenant and respects orchestration pause, existing leases, evidence freshness, specialist quotas and explicit operator confirmation. Pending review blocks progression. The Access policy was inspected without modifying it or attempting to bypass it.
 
 ## Remaining controls
 
