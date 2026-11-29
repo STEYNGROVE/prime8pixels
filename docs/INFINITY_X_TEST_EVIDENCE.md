@@ -1,6 +1,6 @@
 # Infinity X test evidence
 
-Engineering revision `b3d79be84f4df0584d834ce3bcc81f9e5b7ffce9` on `infinity-x-autonomous-v2`.
+Engineering revision `e001e61e35be09974508be26102658387c9a59d8` on `infinity-x-autonomous-v2`.
 
 | Environment and suite | Result | Scope |
 | --- | --- | --- |
@@ -12,17 +12,36 @@ Engineering revision `b3d79be84f4df0584d834ce3bcc81f9e5b7ffce9` on `infinity-x-a
 | Hosted browser scripts | 2 passed | Chromium with synthetic data. Includes 390×844 touch/mobile emulation, vault selection, exact hash gating, sandbox preview and logout cleanup. |
 | Production HTTP probes | 6 returned expected baseline status | Four public routes at 200, unauthenticated prospects at 401, and the unreleased vault route at 404. |
 | Physical Android | Not run | No device evidence. |
-| Cloudflare current-release preview | Not run | Existing preview URL returned 404, automatic previews are disabled and the D1 baseline is 008. |
-| Live 21-specialist workflow and current-release commercial lifecycle | Not run | Current-release preview, D1, approved trial inputs and authenticated sessions are required. |
-| Cloudflare Time Travel restore and current-release field performance | Not run | SQLite backup and asset budgets are separate evidence. |
+| Cloudflare current-release preview | 33 HTTP checks passed | 18 vault checks, 12 commercial checks and 3 expired-credential denials against the deployed candidate and isolated D1. |
+| Deterministic specialist execution | 8 passed | Actual Pages worker. Synthetic snapshots and evidence for three roles, passive owned-site measurements for five. Results stayed in review. |
+| Live canonical specialist workflow | Not run | The 13 Groq roles require authorized preview credentials and a model. The eight standalone deterministic roles do not establish canonical progression. |
+| Cloudflare D1 migration passes | 26 passed after correction | One initial failed attempt at 015, corrected and retested. |
+| Cloudflare D1 checks | 13 passed | Synthetic fixtures on real remotely hosted D1. See below. |
+| Cloudflare D1 Time Travel | Passed | Restored the 008 bookmark, then replayed 18 migrations. |
+| Current-release field performance | Not run | The asset budget is separate evidence. |
+| Live baseline PRIME smoke | 1 passed | HTTP 200, schema checks passed, 613 tokens for synthetic public input. |
 
 ## Evidence detail
 
 - The disposable specification test ran all 21 approved dependency fixtures, exact-hash review, stale and revoked denials, concurrent review and generation, digest verification, audit immutability, and cross-tenant attempts. The provider-independent proof test verified that only approved bounded metrics flowed downstream and that stale and cross-tenant evidence was excluded.
 - Existing API regressions exercised synthetic commercial discovery and deduplication, qualification, private concepts, customer-only approval of the versioned quote, onboarding, linked delivery milestones, support and financial boundaries.
-- Provider smoke on a historical production commit is separate evidence. This work ran zero live specialist inference calls and created zero customer, payment or sales records.
+- Provider smoke on a historical production commit is separate evidence. This work ran one live PRIME smoke request and zero Groq-backed specialist workflow calls. There were zero customer, payment or sales records created.
 
-[Engineering CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46192162070) · [First vault CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46191922913) · [Earlier branch CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46189886980) · [Historical production checks](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46172290033) · [Historical provider smoke](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46172102184)
+[Candidate CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46223593852) · [Candidate preview](https://ecd02461.prime8pixels.pages.dev/) · [Earlier engineering CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46192162070) · [First vault CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46191922913) · [Earlier branch CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46189886980) · [Historical production checks](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46172290033) · [Historical provider smoke](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46172102184)
+
+## Counting and live results
+
+The current candidate has 54 CI checks by entry point (49 standalone files, one API harness, one build, two browser scripts and one transfer budget), 13 remote SQL assertions, 33 candidate HTTP checks, eight deterministic role contract checks, and one live production PRIME smoke. Total is 109 passed, zero unresolved failures and zero CI skips. The first failed D1 migration attempt was corrected. The 26 successful migrations and Time Travel exercise are reported separately. Deferred release gates are listed above.
+
+Live deterministic roles in review were business discovery, lead verification, opportunity scoring, website diagnostics, accessibility, performance optimization, security review and quality assurance. Vault verification used a separate synthetic 21-result canonical fixture, then the real Pages route created, approved, generated, downloaded and revoked the artifact. The downloaded SHA-256 matched the recorded digest and all ten static quality checks passed. The commercial test verified the original Business price of R4,500 setup and R450 monthly, customer-only approval, cross-tenant denial and progression to delivery-ready.
+
+## Cloudflare D1 check detail
+
+The unbound database `prime8pixels-infinity-cert-20261129` contained only disposable fixtures. The original 015 migration was rejected with `too many terms in compound SELECT: SQLITE_ERROR`. Applying the corrected view arrangement preserved the SQLite results and produced 21 canonical roles, 21 authorized synthetic results and one fresh completed run on D1.
+
+Thirteen D1 assertions passed. Concurrent version allocation produced versions 1 and 2. Unapproved generation failed. Concurrent reviews and artifact insertion each had one winner. Provenance matched the generated bytes and specification link. Foreign-tenant reads hid the artifact. Audit deletion was denied. The revoked artifact was hidden. Approval with stale evidence was denied. Concurrent scheduler acquisition had one winner, the expired lease was recovered, the stale owner could not renew it, and foreign-key validation found zero violations. These ran as remote SQL, separate from the unverified Pages Functions binding.
+
+Time Travel restored a 34-object baseline at migration 008. Replaying 009–026 reproduced all 114 application schema object names and types in local SQLite. The restored and replayed database had zero tenants, demonstrating that the synthetic records were removed.
 
 ## Reproduce
 
