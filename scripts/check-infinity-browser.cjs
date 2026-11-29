@@ -84,7 +84,8 @@ async function verify(){
 
      await route.fulfill({
       json:url.searchParams.has('id')
-       ?{run:{id:run},tasks:[],evidence:[]}
+       ?{run:{id:run},tasks:[{specialist:'copywriting',state:'review',specialist_job_id:job}],
+         evidence:[{id:evidence,specialist:'copywriting',state:'review'}]}
        :{runs:[{
          id:run,
          state:'running',

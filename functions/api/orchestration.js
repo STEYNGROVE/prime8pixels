@@ -98,11 +98,12 @@ export async function onRequestGet({
     }
 
     const rows = await db.prepare(`
-      SELECT id,candidate_id,workflow_id,
-        state,language,created_at,updated_at
-      FROM orchestration_runs
-      WHERE tenant_id=?
-      ORDER BY updated_at DESC
+      SELECT r.id,r.candidate_id,r.workflow_id,
+        r.state,r.language,r.created_at,r.updated_at,c.title
+      FROM orchestration_runs r
+      LEFT JOIN commercial_candidates c ON c.id=r.candidate_id AND c.tenant_id=r.tenant_id
+      WHERE r.tenant_id=?
+      ORDER BY r.updated_at DESC,r.id
       LIMIT 60
     `).bind(tenant).all();
 

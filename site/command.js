@@ -1106,6 +1106,11 @@ get('commercial-workflow').addEventListener('click',()=>{
 
     }
 
+    if (inspect && data.run?.id===id) {
+     runInput.value=id;
+     populateApprovalChoices(data);
+    }
+
     result.textContent=JSON.stringify(
      data,null,2
     );
@@ -1203,6 +1208,34 @@ get('commercial-workflow').addEventListener('click',()=>{
   const jobInput=approvalInput(
    language('Specialist job UUID','Spesialistaak UUID')
   );
+
+  function approvalPicker(label,input) {
+   const wrapper=document.createElement('label');
+   const select=document.createElement('select');
+   wrapper.hidden=true;
+   wrapper.append(element('span',label),select);
+   input.closest('label').before(wrapper);
+   select.addEventListener('change',()=>{input.value=select.value;});
+   return {select,wrapper,input};
+  }
+
+  const evidencePicker=approvalPicker(language('Select evidence','Kies bewys'),evidenceInput);
+  const jobPicker=approvalPicker(language('Select specialist result','Kies spesialisresultaat'),jobInput);
+
+  function populateApprovalChoices(data={}) {
+   const entries=[
+    [evidencePicker,data.evidence,'id'],
+    [jobPicker,data.tasks,'specialist_job_id']
+   ];
+   for (const [picker,records,key] of entries) {
+    const rows=Array.isArray(records)?records.filter(row=>validUUID(String(row[key]))):[];
+    picker.select.replaceChildren(new Option(language('Select…','Kies…'),''),
+     ...rows.map(row=>new Option([names[row.specialist] ?? row.specialist,row.state].join(' · '),row[key])));
+    picker.select.value=rows.some(row=>row[key]===picker.input.value)?picker.input.value:'';
+    picker.wrapper.hidden=!rows.length;
+    picker.input.closest('label').hidden=Boolean(rows.length);
+   }
+  }
 
   const approvalToken=approvalInput(
    language('Operator code','Operateurskode'),
@@ -1773,7 +1806,7 @@ get('commercial-workflow').addEventListener('click',()=>{
        'option',
        String(run.state)+' | '+
        String(run.language)+' | '+
-       String(run.id)
+       String(run.title ?? run.id)
       );
 
       option.value=run.id;
@@ -1822,6 +1855,7 @@ get('commercial-workflow').addEventListener('click',()=>{
 
     evidenceInput.value='';
     jobInput.value='';
+    populateApprovalChoices();
     evidenceNotes.value='';
     evidenceSource.value='';
     submissionStatus.textContent='';
