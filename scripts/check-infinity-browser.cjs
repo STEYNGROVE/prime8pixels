@@ -279,6 +279,9 @@ async function verify(){
     specifications:[{id:evidence,version:1,state:'review'}],
     artifacts:[{id:job,version:1,language:'en',bytes:60,specification_id:evidence,state:'private-draft'}]
    }});
+   if (query.get('view')==='quality') return route.fulfill({json:{
+    quality:{scope:'static-source',passed:true,checks:{onePrimaryHeading:true}}
+   }});
    if (query.get('view')==='preview') return route.fulfill({
     contentType:'text/html',body:'<h1>Private preview</h1>'
    });
@@ -296,6 +299,8 @@ async function verify(){
   await page.locator('#vault-hash').fill(sha256);
   assert.equal(await page.locator('[data-vault-action=approved]').isEnabled(),true);
   await page.locator('#vault-artifact').selectOption(job);
+  await page.locator('#vault-quality').click();
+  await page.locator('#vault-quality-details').filter({hasText:'static-source'}).waitFor();
   await page.locator('#vault-preview').click();
   await page.frameLocator('#vault-frame').getByRole('heading',{name:'Private preview'}).waitFor();
   assert.equal(await page.locator('#vault-frame').getAttribute('sandbox'),'');

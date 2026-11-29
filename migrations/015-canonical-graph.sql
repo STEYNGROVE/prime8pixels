@@ -80,7 +80,7 @@ WITH RECURSIVE ancestry(specialist,ancestor) AS (
 SELECT specialist,ancestor
 FROM ancestry;
 
-CREATE VIEW orchestration_graph_violations AS
+CREATE VIEW orchestration_graph_task_violations AS
 
 SELECT
  t.tenant_id,
@@ -167,6 +167,11 @@ WHERE (
   THEN t.dependencies_json ELSE '[]' END
  )
 )
+;
+
+CREATE VIEW orchestration_graph_violations AS
+SELECT tenant_id,run_id,task_id,reason
+FROM orchestration_graph_task_violations
 
 UNION ALL
 

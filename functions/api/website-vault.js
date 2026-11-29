@@ -1,3 +1,4 @@
+import { assessWebsiteArtifact } from '../lib/website-artifact-quality.mjs';
 import { digest, json, readJson } from '../lib/http.mjs';
 import {
  createSpecification, listSpecificationEvents, listSpecifications,
@@ -36,6 +37,21 @@ async function handle({request,env}, operation) {
 const result = (record, status) =>
  record ? json(record,status) : json({error:'record not found'},404);
 
+async function readVisibleArtifact(db,tenant,id) {
+ const artifact = await readWebsiteArtifact(db,tenant,id);
+ if (!artifact?.specification_id || artifact.state === 'archived') return null;
+ const specification = await readSpecification(db,tenant,artifact.specification_id);
+ return specification?.state === 'approved' ? artifact : null;
+}
+
+function artifactSummary(artifact) {
+ return {
+  id:artifact.id, version:artifact.version, sha256:artifact.sha256,
+  specificationId:artifact.specification_id, generatorVersion:artifact.generator_version,
+  language:artifact.language, quality:assessWebsiteArtifact(artifact)
+ };
+}
+
 export const onRequestGet = context => handle(context,async (db,tenant) => {
  const params = new URL(context.request.url).searchParams;
  const id = params.get('id');
@@ -64,11 +80,22 @@ export const onRequestGet = context => handle(context,async (db,tenant) => {
    ...specification, events:await listSpecificationEvents(db,tenant,id)
   });
  }
- if (!['preview','download'].includes(view)) return json({error:'invalid view'},400);
- const artifact = await readWebsiteArtifact(db,tenant,id);
- if (!artifact?.specification_id || artifact.state === 'archived') return result(null);
- const specification = await readSpecification(db,tenant,artifact.specification_id);
- if (specification?.state !== 'approved') return result(null);
+ if (!['preview','download','quality','compare'].includes(view)) return json({error:'invalid view'},400);
+ const artifact = await readVisibleArtifact(db,tenant,id);
+ if (!artifact) return result(null);
+ if (view === 'quality') return json(artifactSummary(artifact));
+ if (view === 'compare') {
+  const against = params.get('against');
+  if (!uuid(against) || against === id) return json({error:'invalid comparison selection'},400);
+  const previous = await readVisibleArtifact(db,tenant,against);
+  if (previous?.run_id !== artifact.run_id) return result(null);
+  return json({
+   current:artifactSummary(artifact),
+   previous:artifactSummary(previous),
+   identical:artifact.sha256 === previous.sha256,
+   byteChange:artifact.bytes - previous.bytes
+  });
+ }
  return new Response(artifact.html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Content-Disposition':view === 'download' ? 'attachment; filename="index.html"' : 'inline',

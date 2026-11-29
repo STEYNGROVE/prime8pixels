@@ -6,6 +6,7 @@ export function setupWebsiteVault(getToken,t) {
  const hash = get('hash');
  const details = get('details');
  const frame = get('frame');
+ const qualityDetails = get('quality-details');
  const status = get('status');
  const actions = [...document.querySelectorAll('[data-vault-action]')];
  let selection;
@@ -15,6 +16,8 @@ export function setupWebsiteVault(getToken,t) {
  function clearPreview() {
   frame.removeAttribute('srcdoc');
   frame.hidden = true;
+  qualityDetails.hidden = true;
+  qualityDetails.textContent = '';
  }
 
  function controls() {
@@ -24,7 +27,7 @@ export function setupWebsiteVault(getToken,t) {
   get('refresh').disabled = busy;
   get('create').disabled = busy || !run.value;
   hash.disabled = busy || !selection;
-  get('preview').disabled = get('download').disabled = busy || !artifact.value;
+  get('preview').disabled = get('download').disabled = get('quality').disabled = busy || !artifact.value;
   const allowed = {review:['approved','rejected'],approved:['revoked','generate']};
   for (const button of actions) {
    button.disabled = busy || !selection || hash.value !== selection.sha256 ||
@@ -134,6 +137,14 @@ export function setupWebsiteVault(getToken,t) {
   if (current === revision) {
    frame.srcdoc = html;
    frame.hidden = false;
+  }
+ }));
+ get('quality').addEventListener('click',task(async current => {
+  clearPreview();
+  const report = await (await invoke({id:artifact.value,view:'quality'})).json();
+  if (current === revision) {
+   qualityDetails.textContent = JSON.stringify(report.quality,null,2);
+   qualityDetails.hidden = false;
   }
  }));
  get('download').addEventListener('click',task(async current => {
