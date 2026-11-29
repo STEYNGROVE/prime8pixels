@@ -1,3 +1,4 @@
+import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
 import { digest,json,readJson,takeQuota } from '../lib/http.mjs';
 import { onRequestPost as auditRequest,publicUrl } from './audit.js';
 import { importOpportunities,prepareFollowUps } from '../lib/commercial.mjs';
@@ -51,6 +52,17 @@ async function verifiedCandidate(db,tenant,row,data,now) {
   const review=prepareStep({stage:'discovered'}, {confirmed:data.confirmed,evidence:data.evidence,
     observedAt:data.observedAt,confidence:'observed'},'operator',now);
   if (!review) return json({error:'fresh verification evidence required'},400);
+  if (data.corroborationId) {
+    if (typeof data.corroborationId!=='string' || !uid.test(data.corroborationId)) return json({error:'invalid corroboration'},400);
+    const accepted=await db.prepare(`SELECT id,source_url,source_type FROM research_corroboration
+      WHERE tenant_id=? AND candidate_id=? AND id=? AND state='accepted'
+      AND julianday(observed_at) BETWEEN julianday('now','-30 days') AND julianday('now')
+      AND source_type IN ('official-business','independent-directory','official-registry','direct-confirmation')`)
+      .bind(tenant,row.id,data.corroborationId).first();
+    const host=url=>new URL(url).hostname.replace(/^www\./,'');
+    if (!accepted || host(accepted.source_url)===host(row.source)) return json({error:'independent accepted source required'},409);
+    review.evidence=JSON.stringify({...JSON.parse(review.evidence),corroborationId:accepted.id});
+  }
   const workflow=crypto.randomUUID();
   const [created]=await db.batch([
     db.prepare(`INSERT INTO delivery_workflows (id,tenant_id,title,source,stage,version,updated_at,next_review_at)
@@ -119,9 +131,12 @@ export async function onRequestPost({request,env}) {
       WHERE e.workflow_id=? AND w.tenant_id=? AND e.task='verify-source' ORDER BY e.version DESC LIMIT 1`).bind(row.workflow_id,tenant).first();
     if (!evidence) return json({error:'verified evidence unavailable'},409);
     const review=JSON.parse(evidence.evidence);
+    const facts=await latestApprovedBusinessFacts(db,tenant,row.id);
+    const name=facts?.profile.name ?? row.title;
+    const factReference=facts ? '\nApproved fact version: '+facts.version+' / '+facts.sha256 : '';
     const draft=data.language==='af'
-      ? `Interne konsep vir hersiening\n\nHallo ${row.title},\n\nEk het julle openbare inskrywing in ${row.town} nagegaan en ’n aanpasbare webwerfvoorbeeld voorberei. Indien julle ’n konsep wil sien, kan ons eers julle behoeftes bevestig.\n\nprime8pixels\n\nInterne bron: ${row.source}\nGeverifieerde nota: ${review.observation}`
-      : `Internal draft for review\n\nHello ${row.title},\n\nI reviewed your public listing in ${row.town} and prepared an adaptable website concept. If you would like to see a concept, we can first confirm what you need.\n\nprime8pixels\n\nInternal source: ${row.source}\nVerified note: ${review.observation}`;
+      ? `Interne konsep vir hersiening\n\nHallo ${name},\n\nEk het julle openbare inskrywing in ${row.town} nagegaan en ’n aanpasbare webwerfvoorbeeld voorberei. Indien julle ’n konsep wil sien, kan ons eers julle behoeftes bevestig.\n\nprime8pixels\n\nInterne bron: ${row.source}\nGeverifieerde nota: ${review.observation}${factReference}`
+      : `Internal draft for review\n\nHello ${name},\n\nI reviewed your public listing in ${row.town} and prepared an adaptable website concept. If you would like to see a concept, we can first confirm what you need.\n\nprime8pixels\n\nInternal source: ${row.source}\nVerified note: ${review.observation}${factReference}`;
     // A completed design review is needed before claiming that a concept was prepared.
     const checked=await db.prepare("SELECT id FROM delivery_workflows WHERE id=? AND tenant_id=? AND stage IN ('designed','quoted','approved','onboarded','delivery-ready')").bind(row.workflow_id,tenant).first();
     if (!checked) return json({error:'review the demonstration before drafting outreach'},409);

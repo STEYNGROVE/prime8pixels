@@ -1,3 +1,4 @@
+import { loadSpecialistBusinessContext } from './business-facts.mjs';
 import { onRequestPost as infer } from '../api/prime.js';
 import { auditOwn, publicUrl } from '../api/audit.js';
 import { loadApprovedProofContext } from './orchestration-dependencies.mjs';
@@ -56,7 +57,8 @@ async function product(job, env, origin) {
   });
   const now = Math.floor(Date.now()/1000);
   const proofContext = await loadApprovedProofContext(db,job.tenant_id,job.id,now);
-  const result=await infer({request,env,specialty:instruction,proofContext,
+  const businessContext=await loadSpecialistBusinessContext(db,job.tenant_id,job.workflow_id,job.language);
+  const result=await infer({request,env,specialty:instruction,proofContext,businessContext,
     internalDailyLimit:certificationActive(env,job.tenant_id,now)?17:undefined});
   if (!result.ok) throw Error(result.status===429?'provider-quota':'provider-unavailable');
   const body=await result.json();

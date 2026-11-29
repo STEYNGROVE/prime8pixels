@@ -1,3 +1,4 @@
+import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
 import { digest, json, readJson } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
 import { prepareStep } from '../lib/delivery.mjs';
@@ -26,6 +27,20 @@ async function list(request, env) {
       const { results } = await db.prepare(`SELECT id,title,stage,version,quote FROM delivery_workflows
         WHERE tenant_id=? AND visible=1 ORDER BY updated_at DESC LIMIT 50`).bind(actor.tenant_id).all();
       return json({ role: actor.role, workflows: results, events: [] });
+    }
+    const workflow = new URL(request.url).searchParams.get('artifacts');
+    if (workflow !== null) {
+      if (!uuid.test(workflow)) return json({error:'invalid workflow'},400);
+      const {results}=await db.prepare(`
+        SELECT a.id,a.version,a.sha256,a.package_sha256,r.id AS run_id
+        FROM website_artifacts a
+        JOIN website_specifications s ON s.id=a.specification_id AND s.state='approved'
+        JOIN orchestration_runs r ON r.id=a.run_id AND r.tenant_id=a.tenant_id
+        LEFT JOIN business_fact_versions f ON f.id=s.fact_id
+        WHERE a.tenant_id=? AND r.workflow_id=? AND a.state<>'archived' AND (s.fact_id IS NULL OR f.state='approved')
+        ORDER BY a.created_at DESC,a.id LIMIT 50
+      `).bind(actor.tenant_id,workflow).all();
+      return json({artifacts:results});
     }
     const rows = await db.batch([
       db.prepare(`SELECT id,title,source,stage,version,score,quote,updated_at,next_review_at,attention_at FROM delivery_workflows
@@ -70,8 +85,33 @@ export async function onRequestPost({ request, env }) {
       .bind(data.id,tenant).first();
     if (!row || (actor.role === 'customer' && !row.visible)) return json({ error: 'workflow unavailable' },404);
     if (row.version !== data.version) return json({ error: 'stale workflow' },409);
+    let designArtifact=null;
+    if (data.artifactId) {
+      if (row.stage!=='qualified' || actor.role!=='operator' || typeof data.artifactId!=='string' || !uuid.test(data.artifactId)) {
+        return json({error:'invalid artifact selection'},400);
+      }
+      designArtifact=await db.prepare(`
+        SELECT a.id,a.sha256,a.package_sha256 FROM website_artifacts a
+        JOIN website_specifications s ON s.id=a.specification_id AND s.state='approved'
+        JOIN orchestration_runs r ON r.id=a.run_id AND r.tenant_id=a.tenant_id
+        LEFT JOIN business_fact_versions f ON f.id=s.fact_id
+        WHERE a.id=? AND a.tenant_id=? AND r.workflow_id=? AND a.state<>'archived'
+        AND (s.fact_id IS NULL OR f.state='approved')
+      `).bind(data.artifactId,tenant,row.id).first();
+      if (!designArtifact) return json({error:'artifact unavailable'},404);
+      data.sourceHash=designArtifact.package_sha256 ?? designArtifact.sha256;
+    }
     const next = prepareStep(row,data,actor.role,now);
     if (!next) return json({ error: 'stage requires valid evidence or an authorized reviewer' },403);
+    if (designArtifact) next.evidence=JSON.stringify({...JSON.parse(next.evidence),artifactId:designArtifact.id});
+    let quoteFacts = null;
+    if (next.stage === 'quoted') {
+      const candidate=await db.prepare('SELECT id FROM commercial_candidates WHERE tenant_id=? AND workflow_id=? LIMIT 1').bind(tenant,row.id).first();
+      if (candidate) quoteFacts=await latestApprovedBusinessFacts(db,tenant,candidate.id);
+      if (quoteFacts) next.evidence=JSON.stringify({
+        review:next.evidence, facts:{id:quoteFacts.id,version:quoteFacts.version,sha256:quoteFacts.sha256,business:quoteFacts.profile.name}
+      });
+    }
     const version = row.version + 1;
     const final = next.stage === 'delivery-ready';
     const eventId = crypto.randomUUID();
@@ -79,14 +119,36 @@ export async function onRequestPost({ request, env }) {
     const results = await db.batch([
       db.prepare(`UPDATE delivery_workflows SET stage=?,version=?,score=COALESCE(?,score),quote=COALESCE(?,quote),
         visible=COALESCE(?,visible),updated_at=?,next_review_at=?,attention_at=NULL
-        WHERE id=? AND tenant_id=? AND version=? RETURNING id`).bind(next.stage,version,next.score??null,next.quote??null,
-          next.visible??null,now,final?null:now+86400*3,row.id,tenant,row.version),
+        WHERE id=? AND tenant_id=? AND version=?
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM business_fact_versions WHERE id=? AND state='approved'))
+        AND (? IS NULL OR EXISTS (
+          SELECT 1 FROM website_artifacts a JOIN website_specifications s ON s.id=a.specification_id
+          WHERE a.id=? AND a.state<>'archived' AND s.state='approved' AND (s.fact_id IS NULL OR EXISTS
+           (SELECT 1 FROM business_fact_versions WHERE id=s.fact_id AND state='approved'))
+        ))
+        RETURNING id`).bind(next.stage,version,next.score??null,next.quote??null,
+          next.visible??null,now,final?null:now+86400*3,row.id,tenant,row.version,quoteFacts?.id ?? null,quoteFacts?.id ?? null,designArtifact?.id ?? null,designArtifact?.id ?? null),
       db.prepare(`INSERT INTO delivery_events SELECT ?,?,?,?,?,?,? WHERE changes()=1`)
         .bind(eventId,row.id,version,next.task,actor.role,next.evidence,now),
       db.prepare(`INSERT INTO workspace_records (id,tenant_id,kind,title,state,description,customer_visible,updated_at)
         SELECT ?,tenant_id,'milestone',title,'open','Delivery preparation approved. Publishing requires separate authorization.',1,?
         FROM delivery_workflows WHERE changes()=1 AND id=? AND tenant_id=? AND stage='delivery-ready' AND version=?`)
         .bind(row.id,now,row.id,tenant,version),
+      ...(['onboarded','delivery-ready'].includes(next.stage) ? [
+        db.prepare(`INSERT INTO projects(id,tenant_id,title,status,next_step)
+          SELECT id,tenant_id,title,?,? FROM delivery_workflows
+          WHERE id=? AND tenant_id=? AND EXISTS (SELECT 1 FROM delivery_events WHERE id=?)
+          ON CONFLICT(id) DO UPDATE SET status=excluded.status,next_step=excluded.next_step WHERE projects.tenant_id=excluded.tenant_id`)
+          .bind(next.stage,final?'Review handover and support.':'Prepare delivery and record test evidence.',row.id,tenant,eventId)
+      ] : []),
+      ...(final ? [
+        db.prepare(`INSERT INTO workspace_records(id,tenant_id,kind,title,state,description,amount_cents,updated_at)
+          SELECT ?,tenant_id,'subscription',title,'open','Review recurring service, due date and activation.',
+          CAST(json_extract(quote,'$.monthly')*100 AS INTEGER),?
+          FROM delivery_workflows WHERE id=? AND tenant_id=? AND json_valid(quote)
+          AND json_type(quote,'$.monthly') IN ('integer','real') AND EXISTS (SELECT 1 FROM delivery_events WHERE id=?)`)
+          .bind(crypto.randomUUID(),now,row.id,tenant,eventId)
+      ] : []),
       ...(priorityEvidence ? [db.prepare(`INSERT INTO prospects
         (id,tenant_id,source_url,business_name,evidence,opportunity,created_at,kind,observed_at,confidence)
         SELECT ?,?,?,?,?,?,?,NULL,?,? WHERE EXISTS (SELECT 1 FROM delivery_events WHERE id=?)

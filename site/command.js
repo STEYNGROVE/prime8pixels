@@ -84,6 +84,24 @@ function render(data) {
     ...data.workflow.filter(row => ['proposal','milestone','approval','revision','support'].includes(row.kind))
       .map(row => [types[row.kind],states[row.state],row.count].join(' · ')),
   ].join('\n');
+  get('workspace-pipeline').replaceChildren(...(data.pipeline ?? []).map(row=>{
+    const entry=document.createElement('li');
+    entry.textContent=(stageText[row.stage] ?? row.stage)+' · '+row.count;
+    return entry;
+  }));
+  get('workspace-service-due').replaceChildren(...(data.serviceDue ?? []).map(row=>{
+    const entry=document.createElement('li');
+    entry.textContent=[row.due_date,types[row.kind],row.title].join(' · ');
+    const record=data.records.find(item=>item.id===row.id);
+    if (record) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=t('Review','Hersien');
+      button.addEventListener('click',()=>editRecord(record));
+      entry.append(' ',button);
+    }
+    return entry;
+  }));
   get('workspace-health').textContent = [
     ...data.usage.map(row => t('Daily quota consumption','Daaglikse kwotaverbruik') + ' · ' + row.scope + ' · ' + row.hits),
     ...data.providers.map(row => [row.provider, row.last_status || t('No HTTP response','Geen HTTP-antwoord'), row.checked_at && new Date(row.checked_at*1000).toISOString()].filter(Boolean).join(' · ')),
@@ -133,7 +151,7 @@ function signOut() {
   get('customer-support').hidden=true;
   clearEditor();
   for (const id of ['workspace-overview','workspace-edit','workspace-records','workspace-logout']) get(id).hidden = true;
-  for (const id of ['workspace-list','workspace-audit','workspace-health','workspace-totals','workspace-status','workspace-save-status','forecast']) get(id).textContent = '';
+  for (const id of ['workspace-list','workspace-pipeline','workspace-service-due','workspace-audit','workspace-health','workspace-totals','workspace-status','workspace-save-status','forecast']) get(id).textContent = '';
 }
 get('workspace-logout').addEventListener('click', signOut);
 window.addEventListener('pagehide', signOut);
@@ -205,6 +223,8 @@ function selectedWorkflow() {
 function renderSelected() {
   const item = selectedWorkflow();
   advanceDelivery.reset();
+  get('delivery-artifact-row').hidden=true;
+  get('delivery-artifact').replaceChildren();
   advanceDelivery.hidden = true;
   timeline.textContent = '';
   if (!item) {
@@ -236,6 +256,8 @@ function renderSelected() {
   advanceDelivery.elements.date.max = new Date().toISOString().slice(0,10);
   advanceDelivery.elements.date.value = advanceDelivery.elements.date.max;
   get('delivery-pricing').hidden = stage!=='designed';
+  if (stage==='qualified' && operator) loadDeliveryArtifacts(item.id);
+
   if (stage==='designed') {
     try {
       const price = JSON.parse(sessionStorage.getItem('prime8pixels-delivery-quote') || 'null');
@@ -245,6 +267,19 @@ function renderSelected() {
       }
     } catch {}
   }
+}
+async function loadDeliveryArtifacts(workflow) {
+  const identity=token,revision=sequence;
+  try {
+    const response=await fetch('/api/delivery?artifacts='+encodeURIComponent(workflow),{headers:{Authorization:'Bearer '+identity}});
+    if (!response.ok) return;
+    const data=await response.json();
+    if (revision!==sequence || selectedWorkflow()?.id!==workflow || selectedWorkflow()?.stage!=='qualified' ||
+        !Array.isArray(data.artifacts) || !data.artifacts.length) return;
+    get('delivery-artifact').replaceChildren(new Option(t('Select…','Kies…'),''),
+     ...data.artifacts.map(record=>new Option('v'+record.version+' · '+(record.package_sha256 ?? record.sha256).slice(0,12),record.id)));
+    get('delivery-artifact-row').hidden=false;
+  } catch {}
 }
 deliveryList.addEventListener('change',renderSelected);
 async function loadDelivery(identity, revision, selected = deliveryList.value) {
@@ -325,7 +360,7 @@ advanceDelivery.addEventListener('submit',event=>{
   }
   submitDelivery(advanceDelivery,{action:'advance',id:item.id,version:item.version,confirmed:data.has('confirm'),
     evidence:data.get('evidence'),observedAt:data.get('date'),confidence:data.get('confidence'),
-    serviceFit:data.has('fit'),sourceHash,plan:Number(data.get('plan')),extras:data.getAll('extras')});
+    serviceFit:data.has('fit'),sourceHash,artifactId:data.get('artifact') || undefined,plan:Number(data.get('plan')),extras:data.getAll('extras')});
 });
 
 const specialistForm=get('specialist-form');
@@ -451,10 +486,73 @@ get('support-form').addEventListener('submit',async event=>{
 
 const commercialPicker=get('commercial-candidates');
 let commercialData;
+let commercialProof=[];
+const proofPicker=get('commercial-source-evidence');
+const proofForm=get('commercial-corroborate');
+
+function showProof() {
+  const proof=commercialProof.find(item=>item.id===proofPicker.value);
+  get('commercial-proof-detail').textContent=proof
+    ? [proof.state,proof.sourceUrl,proof.observation].join(' · ') : '';
+  get('commercial-proof-accept').disabled=get('commercial-proof-reject').disabled=proof?.state!=='review';
+}
+
+async function loadProof(row,selected) {
+  const identity=token,revision=sequence;
+  commercialProof=[];
+  proofPicker.replaceChildren();
+  showProof();
+  if (!row || !identity) return;
+  try {
+    const response=await fetch('/api/corroboration?candidate='+encodeURIComponent(row.id),{headers:{Authorization:'Bearer '+identity}});
+    if (revision!==sequence || candidate()?.id!==row.id || !response.ok) return;
+    const data=await response.json();
+    if (revision!==sequence || candidate()?.id!==row.id) return;
+    commercialProof=data.records;
+    proofPicker.replaceChildren(new Option(t('Select…','Kies…'),''),...commercialProof.map(proof=>
+      new Option(proof.state+' · '+proof.sourceType+' · '+proof.observedAt.slice(0,10),proof.id)));
+    if (selected) proofPicker.value=selected;
+    showProof();
+  } catch {}
+}
+
+async function recordProof(action) {
+  const row=candidate(),identity=token,revision=sequence;
+  if (!row || !identity) return;
+  const fields=proofForm.elements;
+  const body=action==='submit'?{action,candidate:row.id,sourceUrl:fields.source.value,sourceType:fields.type.value,
+    observation:fields.observation.value,observedAt:fields.date.value}
+    : {action,candidate:row.id,id:proofPicker.value,confirmed:true};
+  try {
+    const response=await fetch('/api/corroboration',{method:'POST',headers:{Authorization:'Bearer '+identity,
+      'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const result=await response.json();
+    if (revision!==sequence || candidate()?.id!==row.id) return;
+    if (!response.ok) {
+      get('commercial-proof-detail').textContent=t('Evidence action unavailable','Bewyshandeling onbeskikbaar')+' ('+response.status+')';
+      return;
+    }
+    if (action==='submit') { fields.source.value='';fields.observation.value=''; }
+    await loadProof(row,result.id);
+  } catch {
+    if (revision===sequence) get('commercial-proof-detail').textContent=t('Evidence action unavailable','Bewyshandeling onbeskikbaar');
+  }
+}
+proofPicker.addEventListener('change',showProof);
+proofForm.addEventListener('submit',event=>{event.preventDefault();recordProof('submit');});
+for (const action of ['accept','reject']) get('commercial-proof-'+action).addEventListener('click',()=>{
+  if (window.confirm(t('Record this evidence decision?','Teken hierdie bewysbesluit aan?'))) recordProof(action);
+});
+
 function clearCommercial() {
   commercialData=null;
   get('commercial').hidden=true;
   commercialPicker.replaceChildren();
+  commercialProof=[];
+  proofPicker.replaceChildren();
+  proofForm.reset();
+  get('commercial-corroboration').open=false;
+  showProof();
   for (const id of ['commercial-evidence','commercial-url']) get(id).value='';
   for (const id of ['commercial-confirm','commercial-permission']) get(id).checked=false;
   for (const id of ['commercial-metrics','commercial-current','commercial-result','commercial-message']) get(id).textContent='';
@@ -462,6 +560,10 @@ function clearCommercial() {
 function candidate() { return commercialData?.candidates.find(row=>row.id===commercialPicker.value); }
 function showCandidate() {
   const row=candidate();
+  get('commercial-fact-editor').hidden=!row;
+  get('commercial-corroboration').hidden=!row;
+  proofForm.elements.date.value=new Date().toISOString().slice(0,10);
+  loadProof(row);
   get('commercial-actions').hidden=!(row);
   get('commercial-source').hidden=!(row);
   get('commercial-demo').hidden=!(row?.workflow_id);
@@ -520,6 +622,7 @@ async function commercialAction(button,action) {
       action,id:row?.id,confirmed:get('commercial-confirm').checked,observedAt:get('commercial-date').value,
       evidence:get('commercial-evidence').value,url:get('commercial-url').value,permission:get('commercial-permission').checked,
       language:af?'af':'en',draft:row?.draft,
+      corroborationId:commercialProof.find(item=>item.id===proofPicker.value&&item.state==='accepted')?.id,
     })});
     const data=await response.json();
     if (revision!==sequence) return;
@@ -547,6 +650,10 @@ get('commercial-demo').addEventListener('click',()=>{
     sessionStorage.setItem('prime8pixels-commercial-workflow',row.workflow_id);
     location.href=(af?'/af':'')+'/factory?demo='+encodeURIComponent(row.template)+'#main';
   } catch { get('commercial-message').textContent=t('Tab storage unavailable.','Oortjieberging onbeskikbaar.'); }
+});
+get('commercial-fact-editor').addEventListener('click',()=>{
+  const row=candidate();
+  if (row) vault.openBusiness(row.id);
 });
 get('commercial-workflow').addEventListener('click',()=>{
   const row=candidate();

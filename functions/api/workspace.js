@@ -26,7 +26,7 @@ export async function onRequestGet({ request, env }) {
         ORDER BY updated_at DESC LIMIT 100`).bind(tenant).all();
       return json({ role: 'customer', records: results });
     }
-    const [records, events, money, prospects, projects, conversion, workflow] = await db.batch([
+    const [records, events, money, prospects, projects, conversion, workflow, pipeline, serviceDue] = await db.batch([
       db.prepare('SELECT * FROM workspace_records WHERE tenant_id=? ORDER BY updated_at DESC LIMIT 100').bind(tenant),
       db.prepare('SELECT record_id,kind,operation,version,performed_at FROM workspace_events WHERE tenant_id=? ORDER BY performed_at DESC LIMIT 50').bind(tenant),
       db.prepare(`SELECT kind,SUM(amount_cents) total FROM workspace_records WHERE tenant_id=? AND
@@ -37,6 +37,10 @@ export async function onRequestGet({ request, env }) {
       tenant === 'prime8pixels' ? db.prepare(`SELECT event,SUM(count) AS count FROM conversion_totals
         WHERE day>=? GROUP BY event`).bind(Math.floor(Date.now()/86400000)-29) : db.prepare('SELECT 1 WHERE 0').bind(),
       db.prepare('SELECT kind,state,COUNT(*) AS count FROM workspace_records WHERE tenant_id=? GROUP BY kind,state').bind(tenant),
+      db.prepare('SELECT stage,COUNT(*) AS count FROM delivery_workflows WHERE tenant_id=? GROUP BY stage').bind(tenant),
+      db.prepare(`SELECT id,kind,title,state,due_date FROM workspace_records WHERE tenant_id=?
+        AND kind IN ('subscription','renewal','support') AND state<>'closed' AND due_date<=date('now','+30 days')
+        ORDER BY due_date,id LIMIT 50`).bind(tenant),
     ]);
     let providers = [], snapshots = [], usage = [];
     if (tenant === 'prime8pixels') {
@@ -53,7 +57,7 @@ export async function onRequestGet({ request, env }) {
     return json({ role: 'operator', records: records.results.map(({tenant_id, ...record}) => record), events: events.results,
       totals: Object.fromEntries(money.results.map(row => [row.kind, row.total])),
       prospects: prospects.results[0].count, projects: projects.results[0].count,
-      conversion: conversion.results, workflow: workflow.results, providers, snapshots, usage });
+      conversion: conversion.results, workflow: workflow.results, pipeline:pipeline.results, serviceDue:serviceDue.results, providers, snapshots, usage });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

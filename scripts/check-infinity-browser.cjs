@@ -260,6 +260,19 @@ async function verify(){
   );
 
   const sha256='d'.repeat(64);
+  const profile={
+   name:'Certification Shop',industry:'retail',domain:'https://shop.example',
+   translations:{
+    en:{headline:'Certification Shop',introduction:'Bicycle supplies',about:'Local retailer',services:[],products:[],faq:[]},
+    af:{headline:'Sertifiseringswinkel',introduction:'Fietsbenodigdhede',about:'Plaaslike winkel',services:[],products:[],faq:[{question:'Waar?',answer:'In die dorp.'}]}
+   }
+  };
+  const {normalizeBusinessProfile}=await import('../functions/lib/business-facts.mjs');
+  const {previewWebsitePage,createWebsiteFiles,zipWebsite}=await import('../functions/lib/website-package.mjs');
+  const normalized=normalizeBusinessProfile(profile);
+  const files=createWebsiteFiles(normalized);
+  let savedFacts, reviewedFacts=false;
+
   await page.route('**/api/workspace',route=>route.fulfill({json:{
    role:'operator',records:[],totals:{},conversion:[],workflow:[],
    usage:[],providers:[],snapshots:[],events:[]
@@ -272,23 +285,55 @@ async function verify(){
    assert.equal(request.headers().authorization,'Bearer '+token);
    assert(!request.url().includes(token));
    const query=new URL(request.url()).searchParams;
+   if (request.method()==='POST') {
+    const body=request.postDataJSON();
+    if (body.action==='save-facts') savedFacts=body;
+    if (body.action==='review-facts') reviewedFacts=body.state==='approved';
+    return route.fulfill({json:{id:job,version:1,sha256,state:reviewedFacts?'approved':'review'}});
+   }
+   if (query.get('view')==='businesses') return route.fulfill({json:{businesses:[{id:evidence,title:'Certification Shop'}]}});
+   if (query.get('view')==='facts') return route.fulfill({json:{facts:savedFacts?[
+    {id:job,version:1,state:reviewedFacts?'approved':'review',verified_on:'2026-11-29'}
+   ]:[]}});
+   if (query.get('view')==='fact') return route.fulfill({json:{id:job,sha256,profile,
+    source:'https://shop.example/evidence',verified_on:'2026-11-29',confidence:'observed',state:reviewedFacts?'approved':'review',events:[]}});
+   if (query.get('view')==='package') return route.fulfill({contentType:'application/zip',body:Buffer.from(zipWebsite(files))});
    if (query.get('view')==='runs') return route.fulfill({json:{runs:[
-    {id:run,title:'Synthetic business',created_at:1}
+    {id:run,title:'Synthetic business',created_at:1,candidate_id:evidence}
    ]}});
    if (query.has('run')) return route.fulfill({json:{
     specifications:[{id:evidence,version:1,state:'review'}],
-    artifacts:[{id:job,version:1,language:'en',bytes:60,specification_id:evidence,state:'private-draft'}]
+    artifacts:[{id:job,version:1,language:'en',bytes:60,specification_id:evidence,state:'private-draft',package_sha256:sha256}]
    }});
    if (query.get('view')==='quality') return route.fulfill({json:{
     quality:{scope:'static-source',passed:true,checks:{onePrimaryHeading:true}}
    }});
    if (query.get('view')==='preview') return route.fulfill({
-    contentType:'text/html',body:'<h1>Private preview</h1>'
+    contentType:'text/html',body:previewWebsitePage(normalized,query.get('lang'),query.get('page'))
    });
    return route.fulfill({json:{id:evidence,sha256,state:'review',plan:{},events:[]}});
   });
   await page.locator('#workspace-token').fill(token);
   await page.getByRole('button',{name:'Open workspace',exact:true}).click();
+  await page.locator('#vault-fact-panel summary').click();
+  await page.locator('#vault-businesses').click();
+  await page.locator('#vault-business').selectOption(evidence);
+  const factForm=page.locator('#vault-fact-form');
+  await factForm.locator('[name=name]').fill(profile.name);
+  await factForm.locator('[name=industry]').selectOption('retail');
+  await factForm.locator('[name=source]').fill('https://shop.example/evidence');
+  for(const lang of ['en','af']) for(const key of ['headline','introduction','about']) {
+   await factForm.locator(`[name="${lang}-${key}"]`).fill(profile.translations[lang][key]);
+  }
+  await factForm.getByRole('button',{name:'Save new version'}).click();
+  await page.locator('#vault-fact-log').waitFor();
+  assert.equal(savedFacts.profile.name,profile.name);
+  assert.equal(await page.locator('[data-fact-review=approved]').isDisabled(),true);
+  await page.locator('#vault-fact-hash').fill(sha256);
+  await page.locator('[data-fact-review=approved]').click();
+  await page.locator('#vault-fact-log').filter({hasText:'approved'}).waitFor();
+  assert.equal(reviewedFacts,true);
+  await page.locator('#vault-fact-panel summary').click();
   await page.locator('#vault-refresh').click();
   await page.locator('#vault-run option[value="'+run+'"]').waitFor({state:'attached'});
   await page.locator('#vault-run').selectOption(run);
@@ -301,8 +346,17 @@ async function verify(){
   await page.locator('#vault-artifact').selectOption(job);
   await page.locator('#vault-quality').click();
   await page.locator('#vault-quality-details').filter({hasText:'static-source'}).waitFor();
+  await page.locator('#vault-language').selectOption('af');
+  await page.locator('#vault-page').selectOption('faq');
   await page.locator('#vault-preview').click();
-  await page.frameLocator('#vault-frame').getByRole('heading',{name:'Private preview'}).waitFor();
+  const frame=page.frameLocator('#vault-frame');
+  await frame.getByRole('heading',{name:'Vrae'}).waitFor();
+  await frame.getByText('Waar?',{exact:true}).click();
+  await frame.getByText('In die dorp.',{exact:true}).waitFor();
+  const downloaded=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download ZIP'}).click();
+  assert.equal((await downloaded).suggestedFilename(),'website.zip');
+  console.log('MOBILE BUSINESS FACT EDITOR, AFRIKAANS PREVIEW AND ZIP: PASS');
   assert.equal(await page.locator('#vault-frame').getAttribute('sandbox'),'');
   assert.equal(await page.evaluate(value=>Object.values(localStorage).includes(value),token),false);
   await page.locator('#workspace-logout').click();

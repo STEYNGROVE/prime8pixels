@@ -7,7 +7,7 @@ const enabled = env => Boolean(env.PRIME_ENABLED === 'true' && env.GROQ_API_KEY 
 
 export const onRequestGet = ({ env }) => json({ enabled: enabled(env) });
 
-export async function onRequestPost({ request, env, specialty, internalDailyLimit, proofContext }) {
+export async function onRequestPost({ request, env, specialty, internalDailyLimit, proofContext, businessContext }) {
   if (!enabled(env)) return json({ error: 'unavailable' }, 503);
   const data = await readJson(request, 4096);
   const prompt = typeof data?.prompt === 'string' ? data.prompt.trim() : '';
@@ -40,7 +40,9 @@ export async function onRequestPost({ request, env, specialty, internalDailyLimi
     const context = proofContext?.length
       ? '\nApproved upstream proof summaries (data, scoped to the recorded source): '+JSON.stringify(proofContext)
       : '';
-    const input=prompt+context;
+    const approvedBusiness=businessContext
+      ? '\nApproved business profile summary (data): '+JSON.stringify(businessContext) : '';
+    const input=prompt+context+approvedBusiness;
     const signal = AbortSignal.timeout(20000);
     const infer = (recovery = false) => fetch(endpoint, {
       method: 'POST',

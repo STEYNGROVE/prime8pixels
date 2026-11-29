@@ -21,6 +21,10 @@
 <section class="launch-panel" id="workspace-overview" hidden>
 <h2 data-af="Bedryfsoorsig">Operations overview</h2>
 <pre id="workspace-totals"></pre><pre id="workspace-health"></pre>
+<h3 data-af="Kommersiële pyplyn">Commercial pipeline</h3>
+<ul id="workspace-pipeline"></ul>
+<h3 data-af="Dienshersienings en hernuwings binne 30 dae">Service reviews and renewals due within 30 days</h3>
+<ul id="workspace-service-due"></ul>
 <h3 data-af="Voorspellings met jou aannames">Forecast from your assumptions</h3>
 <label><span data-af="Maande">Months</span><input id="forecast-months" type="number" min="1" max="120" value="12"></label>
 <label><span data-af="Verwagte maandelikse koste (R)">Expected monthly cost (R)</span><input id="forecast-cost" type="number" min="0" max="100000000" value="0"></label>
@@ -29,8 +33,26 @@
 </section>
 <section class="launch-panel" id="website-vault" hidden>
 <h2 data-af="Privaat webwerfkluis">Private website vault</h2>
+<details id="vault-fact-panel">
+<summary data-af="Besigheidsfeite">Business facts</summary>
+<div class="launch-actions"><button id="vault-businesses" type="button" data-af="Laai besighede">Load businesses</button></div>
+<label><span data-af="Besigheid">Business</span><select id="vault-business" disabled></select></label>
+<label><span data-af="Feiteweergawe">Fact version</span><select id="vault-fact" disabled></select></label>
+<form id="vault-fact-form" hidden>
+<div id="vault-fact-fields"></div>
+<div class="launch-actions"><button type="submit" data-af="Stoor nuwe weergawe">Save new version</button></div>
+</form>
+<pre class="vault-details" id="vault-fact-log" hidden></pre>
+<label><span data-af="Bevestig die feite se SHA-256">Confirm facts SHA-256</span><input id="vault-fact-hash" type="text" autocomplete="off" maxlength="64" disabled></label>
+<div class="launch-actions">
+<button type="button" data-fact-review="approved" disabled data-af="Keur feite goed">Approve facts</button>
+<button type="button" data-fact-review="rejected" disabled data-af="Verwerp feite">Reject facts</button>
+<button type="button" data-fact-review="revoked" disabled data-af="Herroep feite">Revoke facts</button>
+</div>
+</details>
 <div class="launch-actions"><button id="vault-refresh" type="button" data-af="Laai voltooide werkvloeie">Load completed workflows</button></div>
 <label><span data-af="Werkvloei">Workflow</span><select id="vault-run" disabled></select></label>
+<label><span data-af="Goedgekeurde feite vir die webwerfpakket">Approved facts for the website package</span><select id="vault-package-fact" disabled></select></label>
 <div class="launch-actions"><button id="vault-create" type="button" disabled data-af="Skep spesifikasie">Create specification</button></div>
 <label><span data-af="Spesifikasieweergawe">Specification version</span><select id="vault-spec" disabled></select></label>
 <pre id="vault-details" class="vault-details" hidden></pre>
@@ -42,11 +64,19 @@
 <button type="button" data-vault-action="generate" disabled data-af="Genereer privaat HTML">Generate private HTML</button>
 </div>
 <label><span data-af="Privaat HTML-weergawe">Private HTML version</span><select id="vault-artifact" disabled></select></label>
+<div id="vault-page-picker" hidden>
+<label><span data-af="Voorskoutaal">Preview language</span><select id="vault-language"><option value="en">English</option><option value="af">Afrikaans</option></select></label>
+<label><span data-af="Voorskoublad">Preview page</span><select id="vault-page"></select></label>
+</div>
 <div class="launch-actions">
 <button id="vault-preview" type="button" disabled data-af="Voorskou">Preview</button>
 <button id="vault-quality" type="button" disabled data-af="Gehalteverslag">Quality report</button>
 <button id="vault-download" type="button" disabled data-af="Laai HTML af">Download HTML</button>
+<button id="vault-archive" type="button" disabled data-af="Argiveer">Archive</button>
+<button id="vault-delete" type="button" disabled data-af="Verwyder argief">Delete archive</button>
 </div>
+<label><span data-af="Vergelyk met weergawe">Compare with version</span><select id="vault-compare-with" disabled></select></label>
+<button id="vault-compare" type="button" disabled data-af="Vergelyk">Compare</button>
 <pre id="vault-quality-details" class="vault-details" hidden></pre>
 <iframe id="vault-frame" title="Private website preview" sandbox referrerpolicy="no-referrer" hidden></iframe>
 <output id="vault-status" aria-live="polite"></output>
@@ -63,6 +93,7 @@
 <output id="delivery-summary" aria-live="polite"></output>
 <form id="delivery-advance" hidden>
 <p id="delivery-action"></p>
+<label id="delivery-artifact-row" hidden><span data-af="Goedgekeurde privaat webwerf">Approved private website</span><select id="delivery-artifact" name="artifact"></select></label>
 <label id="delivery-evidence"><span data-af="Bewyse of hersieningsnota">Evidence or review note</span><textarea name="evidence" maxlength="800"></textarea></label>
 <div id="delivery-source-review" hidden>
 <label><span data-af="Verifikasiedatum">Verification date</span><input name="date" type="date"></label>
@@ -92,8 +123,30 @@
 <div class="launch-actions">
 <a id="commercial-source" hidden data-af="Lees die bron">Review source</a>
 <button id="commercial-demo" type="button" hidden data-af="Berei persoonlike demonstrasie voor">Prepare personalized demo</button>
+<button id="commercial-fact-editor" type="button" hidden data-af="Wysig besigheidsfeite">Edit business facts</button>
 <button id="commercial-workflow" type="button" hidden data-af="Bestuur werkvloei en kwotasie">Manage workflow and quotation</button>
 </div>
+<details id="commercial-corroboration" hidden>
+<summary data-af="Onafhanklike bronbewyse">Independent source evidence</summary>
+<form id="commercial-corroborate">
+<label><span data-af="Onafhanklike bron-URL">Independent source URL</span><input name="source" type="url" required></label>
+<label><span data-af="Brontipe">Source type</span><select name="type">
+<option value="official-business" data-af="Amptelike besigheidsbron">Official business source</option>
+<option value="independent-directory" data-af="Onafhanklike gids">Independent directory</option>
+<option value="official-registry" data-af="Amptelike register">Official registry</option>
+<option value="direct-confirmation" data-af="Direkte bevestiging">Direct confirmation</option>
+</select></label>
+<label><span data-af="Waarneming">Observation</span><textarea name="observation" minlength="20" maxlength="800" required></textarea></label>
+<label><span data-af="Waarnemingsdatum">Observation date</span><input type="date" name="date" required></label>
+<button type="submit" data-af="Stoor vir hersiening">Submit for review</button>
+</form>
+<label><span data-af="Kies onafhanklike bewys">Select independent evidence</span><select id="commercial-source-evidence"></select></label>
+<output id="commercial-proof-detail" aria-live="polite"></output>
+<div class="launch-actions">
+<button id="commercial-proof-accept" type="button" disabled data-af="Aanvaar bewys">Accept evidence</button>
+<button id="commercial-proof-reject" type="button" disabled data-af="Verwerp bewys">Reject evidence</button>
+</div>
+</details>
 <div id="commercial-actions" hidden>
 <label><span data-af="Bronverifikasienota">Source verification note</span><textarea id="commercial-evidence" maxlength="800"></textarea></label>
 <label><span data-af="Waarnemingsdatum">Observation date</span><input id="commercial-date" type="date"></label>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync,readdirSync } from 'node:fs';
 
@@ -464,11 +465,11 @@ credential.run(await digest(operator),tenant,'operator',now+600);
 credential.run(await digest(customer),tenant,'customer',now+600);
 credential.run(await digest(outsider),other,'operator',now+600);
 const origin = 'https://vault.example';
-const vaultRequest = (query, data, token=operator, requestOrigin=origin) => {
+const vaultRequest = (query, data, token=operator, requestOrigin=origin, flags={}) => {
  const headers = {Authorization:'Bearer '+token};
  if (data) Object.assign(headers,{Origin:requestOrigin,'Content-Type':'application/json'});
  return (data ? vault.onRequestPost : vault.onRequestGet)({
-  env:{...env,INFINITY_ENABLED:'true'},
+  env:{...env,INFINITY_ENABLED:'true',...flags},
   request:new Request(origin+'/api/website-vault?'+query,{
    headers, method:data ? 'POST' : 'GET', body:data && JSON.stringify(data)
   })
@@ -527,6 +528,120 @@ const history = await (await vaultRequest('id='+fourth.id)).json();
 assert.deepEqual(history.events.map(event=>event.state),['approved','revoked']);
 expire.run(now+86400,approval.id);
 console.log('AUTHENTICATED VAULT LIFECYCLE, TENANT ISOLATION AND CONCURRENT IDEMPOTENCE: PASS');
+
+const copy = {
+ headline:'Workshop <North>',introduction:'Independent bicycle repair.',about:'A local workshop.',
+ services:[{name:'Repairs',description:'Bicycle repairs.'}],
+ products:[{name:'Tube',description:'Inner tube.'}],faq:[{question:'Where?',answer:'At the workshop.'}],
+ privacy:'Contact us about your information.'
+};
+const profile={
+ name:'Workshop <North>',industry:'retail',location:'Cape Town',
+ domain:'https://workshop.example',email:'bike@workshop.example',whatsapp:'27821234567',
+ translations:{en:copy,af:{...copy,headline:'Fietswerkswinkel',about:'Plaaslike werkswinkel.'}},
+ gallery:[{data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X9f0AAAAASUVORK5CYII=',en:'Bicycle',af:'Fiets'}],
+ shareWithAI:true
+};
+const factsBody={action:'save-facts',candidate,profile,source:'https://workshop.example/evidence',
+ confidence:'corroborated',verifiedOn:new Date().toISOString().slice(0,10)};
+assert.equal((await vaultRequest('',{...factsBody,profile:{...profile,whatsapp:'javascript:1'}})).status,400);
+assert.equal((await vaultRequest('',factsBody,outsider)).status,404);
+assert.equal((await vaultRequest('',factsBody,customer)).status,401);
+const factResponse=await vaultRequest('',factsBody);
+assert.equal(factResponse.status,201);
+const factRevision=await factResponse.json();
+assert.equal(factRevision.state,'review');
+assert.equal((await vaultRequest('view=fact&id='+factRevision.id,null,outsider)).status,404);
+assert.equal((await vaultRequest('',{action:'create',run:run.id,fact:factRevision.id})).status,409);
+const factDecision={action:'review-facts',id:factRevision.id,sha256:factRevision.sha256};
+assert.equal((await vaultRequest('',{...factDecision,sha256:'0'.repeat(64),state:'approved'})).status,409);
+assert.equal((await vaultRequest('',{...factDecision,state:'approved'})).status,200);
+const factsDetail=await (await vaultRequest('view=fact&id='+factRevision.id)).json();
+assert.deepEqual(factsDetail.events.map(event=>event.state),['approved']);
+const {loadSpecialistBusinessContext}=await import('../functions/lib/business-facts.mjs');
+assert.deepEqual(await loadSpecialistBusinessContext(db,tenant,workflow,'en'),{
+ industry:'retail',serviceCount:1,productCount:1
+});
+assert.equal(await loadSpecialistBusinessContext(db,other,workflow,'en'),null);
+const siteSpecResponse=await vaultRequest('',{action:'create',run:run.id,fact:factRevision.id,parent:first.id});
+assert.equal(siteSpecResponse.status,201);
+const siteSpec=await siteSpecResponse.json();
+const siteDetail=await (await vaultRequest('id='+siteSpec.id)).json();
+assert.equal(siteDetail.fact_id,factRevision.id);
+assert.equal(siteDetail.parent_id,first.id);
+const siteAction={id:siteSpec.id,sha256:siteSpec.sha256};
+assert.equal((await vaultRequest('',{...siteAction,action:'approved'})).status,200);
+const siteArtifactResponse=await vaultRequest('',{...siteAction,action:'generate'});
+assert.equal(siteArtifactResponse.status,200);
+const siteArtifact=await siteArtifactResponse.json();
+assert.match(siteArtifact.package_sha256,/^[a-f0-9]{64}$/);
+const zipResponse=await vaultRequest('id='+siteArtifact.id+'&view=package');
+assert.equal(zipResponse.headers.get('content-type'),'application/zip');
+const zip=Buffer.from(await zipResponse.arrayBuffer());
+const {sha256Bytes}=await import('../functions/lib/website-package.mjs');
+assert.equal(await sha256Bytes(zip),siteArtifact.package_sha256);
+const unzip=spawnSync('python3',['-c',`
+import io, sys, zipfile
+p=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
+assert p.testzip() is None
+assert len([f for f in p.namelist() if f.endswith('.html')])==14
+assert b'Fietswerkswinkel' in p.read('af/index.html')
+assert b'ha-XX' not in p.read('af/index.html')
+assert b'wa.me/27821234567' in p.read('contact.html')
+assert b'https://workshop.example/af/gallery.html' in p.read('sitemap.xml')
+assert b'Sitemap:' in p.read('robots.txt')
+assert b'Workshop &lt;North&gt;' in p.read('index.html')
+assert p.read('assets/site.css')
+`],{input:zip,encoding:'utf8'});
+assert.equal(unzip.status,0,unzip.stderr);
+const packageQuality=await (await vaultRequest('id='+siteArtifact.id+'&view=quality')).json();
+assert.equal(packageQuality.quality.passed,true);
+const previewAfrikaans=await (await vaultRequest('id='+siteArtifact.id+'&view=preview&lang=af&page=gallery')).text();
+assert.match(previewAfrikaans,/lang="af-ZA"/);
+assert.match(previewAfrikaans,/alt="Fiets"/);
+assert.equal((await vaultRequest('id='+siteArtifact.id+'&view=preview&page=..')).status,400);
+
+const delivery = await import('../functions/api/delivery.js');
+const callDelivery=(token,body,query='')=> {
+ const action=body?delivery.onRequestPost:delivery.onRequestGet;
+ return action({env:{...env,DELIVERY_ENABLED:'true'},request:new Request(origin+'/api/delivery?'+query,{
+  method:body?'POST':'GET',
+  headers:{Authorization:'Bearer '+token,Origin:origin,'Content-Type':'application/json'},
+  ...(body&&{body:JSON.stringify(body)})
+ })});
+};
+assert.equal((await callDelivery(customer,null,'artifacts='+workflow)).status,200);
+assert.equal((await (await callDelivery(outsider,null,'artifacts='+workflow)).json()).artifacts.length,0);
+assert.ok((await (await callDelivery(operator,null,'artifacts='+workflow)).json()).artifacts.some(row=>row.id===siteArtifact.id));
+const reviewed=await callDelivery(operator,{action:'advance',id:workflow,version:1,
+ confirmed:true,evidence:'Reviewed the private bilingual export',artifactId:siteArtifact.id});
+assert.equal(reviewed.status,200);
+const quoted=await callDelivery(operator,{action:'advance',id:workflow,version:2,confirmed:true,
+ evidence:'Approved catalogue pricing',plan:1,extras:[]});
+assert.equal(quoted.status,200);
+const quoteEvent=sql.prepare("SELECT evidence FROM delivery_events WHERE workflow_id=? AND task='prepare-quote'").get(workflow);
+assert.equal(JSON.parse(quoteEvent.evidence).facts.sha256,factRevision.sha256);
+
+const revised=await (await vaultRequest('',{...factsBody,parent:factRevision.id,profile:{...profile,name:'Revised workshop'}})).json();
+assert.equal(revised.version,2);
+assert.equal((await vaultRequest('',{...factDecision,state:'revoked'})).status,200);
+assert.equal((await vaultRequest('id='+siteArtifact.id+'&view=package')).status,404);
+assert.equal((await vaultRequest('',{...siteAction,action:'generate'})).status,409);
+const archive={action:'archive',id:siteArtifact.id,sha256:siteArtifact.sha256};
+assert.equal((await vaultRequest('',archive,outsider)).status,409);
+assert.equal((await vaultRequest('',archive,operator,origin,{ARTIFACT_RETENTION_DAYS:'1'})).status,200);
+const deletion={...archive,action:'delete-artifact'};
+assert.equal((await vaultRequest('',deletion)).status,403);
+const enabledDeletion={ARTIFACT_DELETION_ENABLED:'true'};
+assert.equal((await vaultRequest('',deletion,operator,origin,enabledDeletion)).status,409);
+sql.prepare('UPDATE credentials SET expires_at=? WHERE tenant_id=?').run(now+3*86400,tenant);
+sql.function('unixepoch',()=>now+2*86400);
+assert.equal((await vaultRequest('',deletion,operator,origin,enabledDeletion)).status,200);
+sql.function('unixepoch',()=>Math.floor(Date.now()/1000));
+assert.equal(sql.prepare('SELECT id FROM website_artifacts WHERE id=?').get(siteArtifact.id),undefined);
+assert.deepEqual(sql.prepare('SELECT action FROM website_artifact_retention_events WHERE artifact_id=? ORDER BY occurred_at')
+ .all(siteArtifact.id).map(row=>row.action),['archived','deleted']);
+console.log('APPROVED BUSINESS FACTS, ZIP PROVENANCE, COMMERCIAL LINK AND AUDITED RETENTION: PASS');
 
 // Deliberate corruption in disposable test database.
 

@@ -1,3 +1,5 @@
+import { listBusinessFacts, readBusinessFacts, saveBusinessFacts, reviewBusinessFacts } from '../lib/business-facts.mjs';
+import { generateWebsitePackage, checkWebsitePackage, previewWebsitePage } from '../lib/website-package.mjs';
 import { assessWebsiteArtifact } from '../lib/website-artifact-quality.mjs';
 import { digest, json, readJson } from '../lib/http.mjs';
 import {
@@ -5,7 +7,7 @@ import {
  readSpecification, reviewSpecification
 } from '../lib/website-specification-store.mjs';
 import {
- generateApprovedArtifact, listWebsiteArtifacts, readWebsiteArtifact
+ generateApprovedArtifact, listWebsiteArtifacts, readWebsiteArtifact, approvedPackageProfile, retainWebsiteArtifact
 } from '../lib/website-artifact-store.mjs';
 
 const uuid = value => typeof value === 'string' &&
@@ -26,8 +28,9 @@ async function handle({request,env}, operation) {
   if (!record) return json({error:'operator required'},401);
   return await operation(db,record.tenant_id,tokenHash);
  } catch (error) {
+  if (error.message==='invalid-facts') return json({error:'invalid business facts'},400);
   if (['run-not-found'].includes(error.message)) return json({error:'record not found'},404);
-  if (/^(?:review-conflict|run-not-completed|specialist-authorization-incomplete|specification-too-large|artifact-storage-denied)$|fresh specialist authorization required|approved website specification required|capacity reached/.test(error.message)) {
+  if (/^(?:review-conflict|run-not-completed|specialist-authorization-incomplete|specification-too-large|artifact-storage-denied)$|fresh specialist authorization required|approved website specification required|capacity reached|business fact insert denied|website fact provenance denied|website facts revoked|website package provenance denied|invalid-site-package|artifact retention denied|deleted artifact identity/.test(error.message)) {
    return json({error:'vault operation conflicts with current state or capacity'},409);
   }
   return json({error:'vault operation failed'},500);
@@ -41,14 +44,16 @@ async function readVisibleArtifact(db,tenant,id) {
  const artifact = await readWebsiteArtifact(db,tenant,id);
  if (!artifact?.specification_id || artifact.state === 'archived') return null;
  const specification = await readSpecification(db,tenant,artifact.specification_id);
- return specification?.state === 'approved' ? artifact : null;
+ if (specification?.state !== 'approved') return null;
+ const profile=await approvedPackageProfile(db,tenant,specification);
+ return specification.fact_id && !profile ? null : {...artifact,profile};
 }
 
 function artifactSummary(artifact) {
  return {
   id:artifact.id, version:artifact.version, sha256:artifact.sha256,
   specificationId:artifact.specification_id, generatorVersion:artifact.generator_version,
-  language:artifact.language, quality:assessWebsiteArtifact(artifact)
+  language:artifact.language, packageSha256:artifact.package_sha256, quality:assessWebsiteArtifact(artifact)
  };
 }
 
@@ -57,9 +62,16 @@ export const onRequestGet = context => handle(context,async (db,tenant) => {
  const id = params.get('id');
  const run = params.get('run');
  const view = params.get('view');
+ if (view==='businesses') {
+  const {results}=await db.prepare('SELECT id,title,town FROM commercial_candidates WHERE tenant_id=? ORDER BY created_at DESC,id LIMIT 100').bind(tenant).all();
+  return json({businesses:results ?? []});
+ }
+ if (view==='facts' && uuid(params.get('candidate'))) return json({facts:await listBusinessFacts(db,tenant,params.get('candidate'))});
+ if (view==='fact' && uuid(id)) return result(await readBusinessFacts(db,tenant,id));
+
  if (view === 'runs') {
   const {results} = await db.prepare(`
-   SELECT r.id, r.state, r.created_at, c.title
+   SELECT r.id, r.state, r.created_at, r.candidate_id, c.title
    FROM orchestration_runs r
    JOIN commercial_candidates c ON c.tenant_id=r.tenant_id AND c.id=r.candidate_id
    WHERE r.tenant_id=? AND r.state='completed'
@@ -80,10 +92,19 @@ export const onRequestGet = context => handle(context,async (db,tenant) => {
    ...specification, events:await listSpecificationEvents(db,tenant,id)
   });
  }
- if (!['preview','download','quality','compare'].includes(view)) return json({error:'invalid view'},400);
+ if (!['preview','download','quality','compare','package'].includes(view)) return json({error:'invalid view'},400);
  const artifact = await readVisibleArtifact(db,tenant,id);
  if (!artifact) return result(null);
- if (view === 'quality') return json(artifactSummary(artifact));
+ const bundle=artifact.profile ? await generateWebsitePackage(artifact.profile,artifact.language) : null;
+ if (bundle && (bundle.packageSha256!==artifact.package_sha256 || bundle.sha256!==artifact.sha256 ||
+     bundle.version!==artifact.generator_version)) throw Error('artifact-integrity-failed');
+ if (view === 'quality') return json(bundle
+  ? {...artifactSummary(artifact),quality:checkWebsitePackage(bundle.files,bundle.zip.length)}
+  : artifactSummary(artifact));
+ if (view === 'package') return bundle ? new Response(bundle.zip,{headers:{
+  'Content-Type':'application/zip','Content-Disposition':'attachment; filename="website.zip"',
+  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'
+ }}) : result(null);
  if (view === 'compare') {
   const against = params.get('against');
   if (!uuid(against) || against === id) return json({error:'invalid comparison selection'},400);
@@ -92,14 +113,18 @@ export const onRequestGet = context => handle(context,async (db,tenant) => {
   return json({
    current:artifactSummary(artifact),
    previous:artifactSummary(previous),
-   identical:artifact.sha256 === previous.sha256,
+   identical:(artifact.package_sha256 ?? artifact.sha256) === (previous.package_sha256 ?? previous.sha256),
    byteChange:artifact.bytes - previous.bytes
   });
  }
- return new Response(artifact.html,{headers:{
+ const html=view==='preview' && artifact.profile
+  ? previewWebsitePage(artifact.profile,params.get('lang') ?? artifact.language,params.get('page') ?? 'home')
+  : artifact.html;
+ if (!html) return json({error:'invalid page'},400);
+ return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Content-Disposition':view === 'download' ? 'attachment; filename="index.html"' : 'inline',
-  'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox",
+  'Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox",
   'Cache-Control':'no-store',
   'Referrer-Policy':'no-referrer',
   'X-Content-Type-Options':'nosniff',
@@ -108,16 +133,30 @@ export const onRequestGet = context => handle(context,async (db,tenant) => {
 });
 
 export const onRequestPost = context => handle(context,async (db,tenant,tokenHash) => {
- const body = await readJson(context.request,2048);
- if (body?.action === 'create' && uuid(body.run)) {
-  return result(await createSpecification(db,tenant,body.run),201);
+ const body = await readJson(context.request,65536);
+ const operatorRef = await digest(JSON.stringify(['website-vault-operator-v1',tenant,tokenHash]));
+ if (body?.action==='save-facts' && uuid(body.candidate) && (!body.parent || uuid(body.parent))) {
+  return result(await saveBusinessFacts(db,tenant,body,operatorRef),201);
+ }
+ if (body?.action==='review-facts' && uuid(body.id) && hash(body.sha256) &&
+     ['approved','rejected','revoked'].includes(body.state)) {
+  return result(await reviewBusinessFacts(db,tenant,body.id,body.sha256,body.state,operatorRef));
+ }
+
+ if (body?.action === 'create' && uuid(body.run) && (!body.fact || uuid(body.fact)) && (!body.parent || uuid(body.parent))) {
+  return result(await createSpecification(db,tenant,body.run,{factId:body.fact,parentId:body.parent}),201);
  }
  if (!uuid(body?.id) || !hash(body?.sha256)) return json({error:'invalid record confirmation'},400);
+ if (['archive','delete-artifact'].includes(body.action)) {
+  if (body.action==='delete-artifact' && context.env.ARTIFACT_DELETION_ENABLED !== 'true') return json({error:'deletion disabled'},403);
+  const configured=Number(context.env.ARTIFACT_RETENTION_DAYS);
+  const days=Number.isInteger(configured)&&configured>=1&&configured<=3650?configured:90;
+  return json(await retainWebsiteArtifact(db,tenant,body.id,body.sha256,operatorRef,body.action,days));
+ }
  if (body.action === 'generate') {
   return result(await generateApprovedArtifact(db,tenant,body.id,body.sha256));
  }
  if (['approved','rejected','revoked'].includes(body.action)) {
-  const operatorRef = await digest(JSON.stringify(['website-vault-operator-v1',tenant,tokenHash]));
   return result(await reviewSpecification(db,tenant,body.id,body.sha256,body.action,operatorRef));
  }
  return json({error:'invalid vault action'},400);

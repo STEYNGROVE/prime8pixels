@@ -1,3 +1,5 @@
+import { createBusinessFactEditor } from '/business-fact-editor.js';
+
 export function setupWebsiteVault(getToken,t) {
  const get = id => document.getElementById('vault-' + id);
  const run = get('run');
@@ -8,6 +10,24 @@ export function setupWebsiteVault(getToken,t) {
  const frame = get('frame');
  const qualityDetails = get('quality-details');
  const status = get('status');
+ const business = get('business');
+ const fact = get('fact');
+ const packageFact = get('package-fact');
+ const factHash = get('fact-hash');
+ const factLog = get('fact-log');
+ const factForm = get('fact-form');
+ const factEditor = createBusinessFactEditor(get('fact-fields'),t);
+ const reviews = [...document.querySelectorAll('[data-fact-review]')];
+ const compareWith=get('compare-with');
+ const artifactRecords=new Map();
+ const runRecords=new Map();
+ let factSelection;
+ const pageNames={
+  home:t('Home','Tuis'),about:t('About','Oor ons'),services:t('Services','Dienste'),
+  products:t('Products','Produkte'),gallery:t('Gallery','Galery'),faq:t('FAQ','Vrae'),contact:t('Contact','Kontak')
+ };
+ get('page').replaceChildren(...Object.entries(pageNames).map(([id,name])=>new Option(name,id)));
+
  const actions = [...document.querySelectorAll('[data-vault-action]')];
  let selection;
  let revision = 0;
@@ -26,8 +46,28 @@ export function setupWebsiteVault(getToken,t) {
   artifact.disabled = busy || artifact.options.length < 2;
   get('refresh').disabled = busy;
   get('create').disabled = busy || !run.value;
+  business.disabled = busy || business.options.length<2;
+  fact.disabled = busy || fact.options.length<2;
+  packageFact.disabled = busy || packageFact.options.length<2;
+  factHash.disabled = busy || !factSelection;
+  factForm.querySelector('button').disabled=busy;
+  get('businesses').disabled=busy;
+  const reviewStates={review:['approved','rejected'],approved:['revoked']};
+  for (const button of reviews) {
+   button.disabled=busy || !factSelection || factHash.value!==factSelection.sha256 ||
+    !reviewStates[factSelection.state]?.includes(button.dataset.factReview);
+  }
+  const selected=artifactRecords.get(artifact.value);
+  const visible=selected && selected.state!=='archived';
+  get('page-picker').hidden=!visible || !selected.package_sha256;
+  get('download').textContent=visible && selected.package_sha256?t('Download ZIP','Laai ZIP af'):t('Download HTML','Laai HTML af');
+  get('archive').disabled=busy || !visible;
+  get('delete').disabled=busy || !selected?.purge_after || selected.purge_after*1000>Date.now() || selected.state!=='archived';
+  compareWith.disabled=busy || !visible || compareWith.options.length<2;
+  get('compare').disabled=busy || !visible || !compareWith.value;
+
   hash.disabled = busy || !selection;
-  get('preview').disabled = get('download').disabled = get('quality').disabled = busy || !artifact.value;
+  get('preview').disabled = get('download').disabled = get('quality').disabled = busy || !visible;
   const allowed = {review:['approved','rejected'],approved:['revoked','generate']};
   for (const button of actions) {
    button.disabled = busy || !selection || hash.value !== selection.sha256 ||
@@ -72,7 +112,7 @@ export function setupWebsiteVault(getToken,t) {
     if (current === revision) status.textContent = '';
    } catch (error) {
     if (current === revision) status.textContent = t('Vault request failed','Kluisversoek het misluk') +
-     (/^\d{3}$/.test(error.message) ? ' (' + error.message + ')' : '');
+     (error.message ? ' (' + error.message + ')' : '');
    } finally {
     if (current === revision) {
      busy = false;
@@ -98,29 +138,38 @@ export function setupWebsiteVault(getToken,t) {
   clearPreview();
   clearSpecification();
   options(spec,[]);
-  options(artifact,[]);
+  fillArtifacts([]);
+  options(packageFact,[]);
   if (!run.value) return;
   const data = await (await invoke({run:run.value})).json();
   if (current !== revision) return;
   options(spec,data.specifications,row => 'v' + row.version + ' · ' + row.state,selectedSpec);
-  options(artifact,data.artifacts.filter(row => row.specification_id && row.state !== 'archived'),
-   row => 'v' + row.version + ' · ' + row.language + ' · ' + row.bytes + ' B',selectedArtifact);
+  fillArtifacts(data.artifacts.filter(row=>row.specification_id),selectedArtifact);
+  const candidate=runRecords.get(run.value)?.candidate_id;
+  if (candidate) {
+   const profiles=await (await invoke({view:'facts',candidate})).json();
+   if (current !== revision) return;
+   options(packageFact,profiles.facts.filter(row=>row.state==='approved'),factLabel);
+  }
   await loadSpecification(current);
  }
 
  get('refresh').addEventListener('click',task(async current => {
   const data = await (await invoke({view:'runs'})).json();
   if (current !== revision) return;
+  runRecords.clear();
+  for (const row of data.runs) runRecords.set(row.id,row);
   options(run,data.runs,row => row.title + ' · ' + new Date(row.created_at * 1000).toLocaleDateString(),run.value);
   await loadRun(current);
  }));
  run.addEventListener('change',task(current => loadRun(current)));
  spec.addEventListener('change',task(loadSpecification));
- artifact.addEventListener('change',clearPreview);
+ artifact.addEventListener('change',()=>{clearPreview();fillComparison();});
+ compareWith.addEventListener('change',controls);
  artifact.addEventListener('change',controls);
  hash.addEventListener('input',controls);
  get('create').addEventListener('click',task(async current => {
-  const record = await (await invoke({},{action:'create',run:run.value})).json();
+  const record = await (await invoke({},{action:'create',run:run.value,fact:packageFact.value || undefined,parent:selection?.id})).json();
   if (current === revision) await loadRun(current,record.id);
  }));
  for (const button of actions) {
@@ -133,7 +182,7 @@ export function setupWebsiteVault(getToken,t) {
  }
  get('preview').addEventListener('click',task(async current => {
   clearPreview();
-  const html = await (await invoke({id:artifact.value,view:'preview'})).text();
+  const html = await (await invoke({id:artifact.value,view:'preview',lang:get('language').value,page:get('page').value})).text();
   if (current === revision) {
    frame.srcdoc = html;
    frame.hidden = false;
@@ -148,17 +197,114 @@ export function setupWebsiteVault(getToken,t) {
   }
  }));
  get('download').addEventListener('click',task(async current => {
-  const blob = await (await invoke({id:artifact.value,view:'download'})).blob();
+  const zip=Boolean(artifactRecords.get(artifact.value)?.package_sha256);
+  const blob = await (await invoke({id:artifact.value,view:zip?'package':'download'})).blob();
   if (current !== revision) return;
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'index.html';
+  link.download = zip?'website.zip':'index.html';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url),1000);
  }));
 
+ const factLabel=row=>'v'+row.version+' · '+row.state+' · '+row.verified_on;
+
+ function fillComparison() {
+  options(compareWith,[...artifactRecords.values()].filter(row=>row.id!==artifact.value && row.state!=='archived'),
+   row=>'v'+row.version);
+ }
+
+ function fillArtifacts(rows,selected) {
+  artifactRecords.clear();
+  for (const row of rows) artifactRecords.set(row.id,row);
+  options(artifact,rows,row=>'v'+row.version+' · '+row.state+' · '+(row.package_sha256?'ZIP':row.language),selected);
+  fillComparison();
+ }
+
+ async function loadFact(current) {
+  const record=fact.value?await (await invoke({view:'fact',id:fact.value})).json():null;
+  if (current!==revision) return;
+  factSelection=record;
+  factHash.value='';
+  factLog.textContent=record?JSON.stringify({
+   sha256:record.sha256,state:record.state,reviewedAt:record.reviewed_at,parent:record.parent_id,events:record.events
+  },null,2):'';
+  factLog.hidden=!record;
+  factEditor.load(record);
+ }
+
+ async function loadFacts(current,selected) {
+  options(fact,[]);
+  factForm.hidden=!business.value;
+  if (business.value) {
+   const {facts}=await (await invoke({view:'facts',candidate:business.value})).json();
+   if (current!==revision) return;
+   options(fact,facts,factLabel,selected);
+  }
+  await loadFact(current);
+ }
+
+ async function refreshPackageFacts(current) {
+  const candidate=runRecords.get(run.value)?.candidate_id;
+  if (!candidate || candidate!==business.value) return;
+  const {facts}=await (await invoke({view:'facts',candidate})).json();
+  if (current===revision) options(packageFact,facts.filter(row=>row.state==='approved'),factLabel);
+ }
+
+ get('businesses').addEventListener('click',task(async current=>{
+  const {businesses}=await (await invoke({view:'businesses'})).json();
+  if (current!==revision) return;
+  options(business,businesses,row=>[row.title,row.town].filter(Boolean).join(' · '),business.value);
+  await loadFacts(current);
+ }));
+ business.addEventListener('change',task(current=>loadFacts(current)));
+ fact.addEventListener('change',task(loadFact));
+ factHash.addEventListener('input',controls);
+ factForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  task(async current=>{
+   const payload=await factEditor.read();
+   if (current!==revision) return;
+   const record=await (await invoke({},{action:'save-facts',candidate:business.value,parent:fact.value || undefined,...payload})).json();
+   if (current===revision) await loadFacts(current,record.id);
+  })();
+ });
+ for (const button of reviews) button.addEventListener('click',task(async current=>{
+  const id=factSelection.id;
+  await invoke({},{action:'review-facts',id,sha256:factHash.value,state:button.dataset.factReview});
+  if (current!==revision) return;
+  await loadFacts(current,id);
+  await refreshPackageFacts(current);
+ }));
+ get('compare').addEventListener('click',task(async current=>{
+  clearPreview();
+  const report=await (await invoke({id:artifact.value,view:'compare',against:compareWith.value})).json();
+  if (current!==revision) return;
+  qualityDetails.textContent=JSON.stringify(report,null,2);
+  qualityDetails.hidden=false;
+ }));
+ for (const [id,action] of [['archive','archive'],['delete','delete-artifact']]) {
+  get(id).addEventListener('click',task(async current=>{
+   if (!window.confirm(id==='archive'?t('Archive this artifact?','Argiveer hierdie artefak?'):
+    t('Permanently delete this archived artifact?','Verwyder hierdie argief permanent?'))) return;
+   const selected=artifactRecords.get(artifact.value);
+   await invoke({},{action,id:selected.id,sha256:selected.sha256});
+   if (current===revision) await loadRun(current,selection?.id);
+  }));
+ }
+
  return {
+  openBusiness(candidate) {
+   get('fact-panel').open=true;
+   get('fact-panel').scrollIntoView();
+   task(async current=>{
+    const {businesses}=await (await invoke({view:'businesses'})).json();
+    if (current!==revision) return;
+    options(business,businesses,row=>[row.title,row.town].filter(Boolean).join(' · '),candidate);
+    await loadFacts(current);
+   })();
+  },
   reset() {
    revision++;
    busy = false;
@@ -166,7 +312,18 @@ export function setupWebsiteVault(getToken,t) {
    clearSpecification();
    options(run,[]);
    options(spec,[]);
-   options(artifact,[]);
+   fillArtifacts([]);
+   runRecords.clear();
+   options(business,[]);
+   options(fact,[]);
+   options(packageFact,[]);
+   factSelection=null;
+   factHash.value='';
+   factLog.textContent='';
+   factLog.hidden=true;
+   factEditor.load(null);
+   factForm.hidden=true;
+   get('fact-panel').open=false;
    status.textContent = '';
    document.getElementById('website-vault').hidden = true;
    controls();

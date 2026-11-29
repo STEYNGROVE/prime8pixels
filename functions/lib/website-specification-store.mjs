@@ -1,3 +1,4 @@
+import { readBusinessFacts } from './business-facts.mjs';
 import {
  assembleWebsiteIntelligence
 } from './website-intelligence.mjs';
@@ -16,11 +17,17 @@ async function hash(value) {
 }
 
 export async function createSpecification(
- db,tenant,runId
+ db,tenant,runId,{factId=null,parentId=null}={}
 ) {
  const plan=await assembleWebsiteIntelligence(
   db,tenant,runId
  );
+
+ if (factId) {
+  const facts=await readBusinessFacts(db,tenant,factId);
+  if (!facts || facts.state!=='approved') throw Error('review-conflict');
+  plan.site={profile:facts.profile,factId,factSha256:facts.sha256};
+ }
 
  const payload=JSON.stringify(plan);
  const sha256=await hash(payload);
@@ -35,7 +42,7 @@ export async function createSpecification(
   INSERT INTO website_specifications (
    id,tenant_id,run_id,version,
    specification_json,sha256,
-   state,created_at
+   state,created_at,fact_id,parent_id
   )
   SELECT ?,?,?,
    COALESCE((
@@ -43,11 +50,11 @@ export async function createSpecification(
     FROM website_specifications
     WHERE tenant_id=? AND run_id=?
    ),0)+1,
-   ?,?,'review',?
+   ?,?,'review',?,?,?
   RETURNING id,version,state,sha256
  `).bind(
   id,tenant,runId,
-  tenant,runId,payload,sha256,now
+  tenant,runId,payload,sha256,now,factId,parentId
  ).first();
 
  if(!row) throw Error('storage-denied');
@@ -88,7 +95,7 @@ export async function readSpecification(
 
 export async function listSpecifications(db, tenant, runId) {
  const {results} = await db.prepare(`
-  SELECT id,run_id,version,sha256,state,created_at,reviewed_at
+  SELECT id,run_id,version,sha256,state,created_at,reviewed_at,fact_id,parent_id
   FROM website_specifications WHERE tenant_id=? AND run_id=?
   ORDER BY version DESC LIMIT 50
  `).bind(tenant,runId).all();
