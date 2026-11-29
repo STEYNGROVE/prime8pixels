@@ -41,9 +41,17 @@
 
 The candidate passed 54 CI checks and 37 staging HTTP checks, including three expired-credential denials. No final failures or CI skips. The release team applied 027–028 only to the isolated preview database. Production remained on the existing deployment.
 
+## Renewal and privacy handover
+
+- Current engineering revision `e963be91689e8079f971d8e99e796913a4514272` runs on the existing isolated [Cloudflare preview](https://2a2dabf4.prime8pixels.pages.dev/). Production remains on `667810b` with its original database.
+- Approved subscription drafts can be activated as monthly schedules. The calendar preserves the selected day across short months. The authenticated maintenance handler prepares one reminder and internal quotation draft per active service period. Operators review eligible periods, approve the exact monthly amount, mark service complete, suspend, resume or cancel. The dashboard separates projected value from collections and shows overdue and completed periods.
+- Privacy requests support correction to an approved later version and authorized erasure after a configurable wait. Impact review lists personal-information indicators and managed derivative records. Approval withholds the fact and archives linked packages. Erasure scrubs the stored payload, source, linked HTML/specifications and linked commercial copies. Minimal audit references remain.
+- A real D1 Time Travel restore brought back the synthetic pre-erasure fact. The restore hold blocked application APIs, and a digest-pinned journal replay verified that the restored content was scrubbed before reopening. Provider history expires separately. Temporary staging credentials and the maintenance key were removed or expired after the exercise.
+- 55 CI entry points and 47 live HTTP checks passed. The first CI run failed an intentional corruption test after immutability guards were split. The fixture was corrected and the rerun passed with zero final failures and zero CI skips.
+
 ## Outstanding release scope
 
-The factory package is static. Real-world catalogue and asset approval, independently verified client facts, full website accessibility and field performance, fact- and backup-level erasure, automated recurring renewals, and the wider commercial modules remain open. Live 21-specialist certification, scheduled Pages execution and emergency drill, physical Android testing, and account-level quota and billing verification remain release gates.
+The factory package is static. Real-world catalogue and asset approval, independently verified client facts, full website accessibility and field performance, erasure of independently imported records and downloaded copies, field performance, and wider commercial integrations remain open. Managed erasure and the provider-history restoration procedure are implemented. Live 21-specialist certification, scheduled Pages execution and emergency drill, physical Android testing, and account-level quota and billing verification remain release gates.
 
 - [Capability register](INFINITY_X_CAPABILITY_REGISTER.md)
 - [Security certification](INFINITY_X_SECURITY_CERTIFICATION.md)

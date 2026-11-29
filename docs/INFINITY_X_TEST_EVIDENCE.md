@@ -1,5 +1,24 @@
 # Infinity X test evidence
 
+## Current renewal and privacy candidate
+
+Engineering revision `e963be91689e8079f971d8e99e796913a4514272`.
+
+| Current verification | Result |
+| --- | --- |
+| GitHub CI | 55 passed, 0 failed, 0 skipped by entry point. Includes 50 standalone suites, API regression, Pages build, two Chromium scripts and transfer budget. |
+| Live preview renewal and privacy flow | 36 HTTP checks passed. Includes authenticated maintenance, concurrent preparation, review, completion, suspension, resumption, cancellation, exact fact approval, archival, scrub and ledger download. |
+| Live restore hold and replay | 8 HTTP checks passed after a real synthetic-only D1 Time Travel restore. Validated wrong-digest and cross-tenant rejection, verified re-erasure and checked the hold stayed active. |
+| Credential cleanup | 3 expired staging credentials returned 401 after reopening the preview. |
+| Total | 102 passed, zero final failures and zero CI skips. Migration statements and repeated runs are counted separately. |
+| Migrations | All 30 applied in the SQLite backup/replay suite. Isolated D1 applied 029 and 030 after a pre-change bookmark. |
+| First attempt | The mutation test fixture failed after the artifact integrity trigger was split. The fixture now bypasses both relevant guards only for its intentional corruption. |
+| Specialist and device evidence | Canonical orchestration fixture suites passed. Previous staging executed eight deterministic roles and production PRIME returned 613 tokens. Preview Groq, complete live canonical progression, physical Android and production release remain unverified. |
+
+[Candidate CI](https://github.com/STEYNGROVE/prime8pixels/actions/runs/46226536596) · [Reopened preview](https://2a2dabf4.prime8pixels.pages.dev/)
+
+## Previous website factory candidate
+
 Current engineering revision `38f973b76d78be2272e14febd9a04e1dad785d82` on `infinity-x-autonomous-v2`.
 
 | Current verification | Result |
