@@ -1,3 +1,5 @@
+import { prepareCertificationTask } from '../lib/orchestration-certification.mjs';
+import { certificationActive } from '../lib/specialist-catalog.mjs';
 import { renewApproval } from '../lib/orchestration-renewal.mjs';
 import {
   digest,json,readJson,takeQuota
@@ -152,12 +154,23 @@ export async function onRequestPost({
     if (!data || ![
       'create','submit-evidence',
       'approve-evidence','revoke-evidence','renew-evidence',
-      'pause','resume'
+      'pause','resume','prepare-certification'
     ].includes(data.action)) {
       return json({error:'invalid action'},400);
     }
 
     const tenant = actor.tenant_id;
+
+    if (data.action==='prepare-certification') {
+      if (!uid(data.run) || data.confirmed!==true) return json({error:'confirmation required'},400);
+      if (!certificationActive(env,tenant,now)) return json({error:'certification window unavailable'},403);
+      const target=await db.prepare('SELECT id FROM orchestration_runs WHERE tenant_id=? AND id=?').bind(tenant,data.run).first();
+      if (!target) return json({error:'run unavailable'},404);
+      if (!await takeQuota(db,'certification-prepare',now,48,86400,tenant,env.QUOTA_SECRET,48)) {
+        return json({error:'quota'},429);
+      }
+      return json(await prepareCertificationTask(env,tenant,data.run,now));
+    }
 
     if (!await takeQuota(
       db,'orchestration-control',

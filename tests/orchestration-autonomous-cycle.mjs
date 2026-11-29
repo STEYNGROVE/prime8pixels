@@ -211,6 +211,34 @@ const jobCount=()=>sql.prepare(`
  FROM specialist_jobs
 `).get().total;
 
+const {prepareCertificationTask}=await import('../functions/lib/orchestration-certification.mjs');
+const qa='qa-certification-local-fixture';
+const qaCandidate=crypto.randomUUID(),qaWorkflow=crypto.randomUUID();
+seedTenant(qa);
+sql.prepare(`INSERT INTO delivery_workflows(id,tenant_id,title,source,stage,version,score,updated_at)
+ VALUES (?,?,?,?,'qualified',1,75,?)`).run(qaWorkflow,qa,'Synthetic certification',source,cycleNow);
+sql.prepare(`INSERT INTO commercial_candidates
+ (id,tenant_id,source,town,category,title,provider,captured_at,website_listed,template,workflow_id,created_at)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(qaCandidate,qa,source,'Bethlehem','food','Synthetic certification',
+ 'fixture',cycleNow,0,'fixture',qaWorkflow,cycleNow);
+const qaRun=await createRun(db,qa,qaCandidate,qaWorkflow,'en','manual-certification-fixture',cycleNow);
+const qaEnv={...env,SPECIALIST_CERT_TENANT:qa,SPECIALIST_CERT_UNTIL:String(cycleNow+1000)};
+assert.deepEqual(await prepareCertificationTask(qaEnv,tenant,qaRun.id,cycleNow),{state:'disabled'});
+assert.deepEqual(await prepareCertificationTask({...qaEnv,ORCHESTRATION_PAUSED:'true'},qa,qaRun.id,cycleNow),{state:'disabled'});
+assert.deepEqual(await prepareCertificationTask(qaEnv,qa,qaRun.id,cycleNow),{
+ state:'pending-evidence',specialist:'business_discovery'
+});
+sql.prepare(`INSERT INTO orchestration_evidence
+ (id,tenant_id,run_id,specialist,notes,public_consent,state,approved_by,approved_at,expires_at,created_at,updated_at)
+ VALUES (?,?,?,'business_discovery','food',0,'approved','synthetic-operator',?,?,?,?)`)
+ .run(crypto.randomUUID(),qa,qaRun.id,cycleNow,cycleNow+3600,cycleNow,cycleNow);
+const qaQueued=await prepareCertificationTask(qaEnv,qa,qaRun.id,cycleNow);
+assert.equal(qaQueued.state,'queued');
+assert.equal(qaQueued.specialist,'business_discovery');
+assert.deepEqual(await prepareCertificationTask(qaEnv,qa,qaRun.id,cycleNow),{state:'awaiting-review'});
+assert.deepEqual(await prepareCertificationTask(qaEnv,qa,qaRun.id,cycleNow+1000),{state:'disabled'});
+console.log('MANUAL CERTIFICATION WINDOW AND HUMAN REVIEW BOUNDARY: PASS');
+
 const before=jobCount();
 
 const disabled=await maintainOrchestration({

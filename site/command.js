@@ -1147,7 +1147,9 @@ get('commercial-workflow').addEventListener('click',()=>{
 
    ['pause','Pause workflow','Onderbreek werkvloei'],
 
-   ['resume','Resume workflow','Hervat werkvloei']
+   ['resume','Resume workflow','Hervat werkvloei'],
+
+   ['prepare-certification','Prepare next certification task','Berei volgende sertifiseringstaak voor']
 
   ]){
 
