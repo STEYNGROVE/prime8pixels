@@ -116,8 +116,9 @@ export async function readWebsiteArtifact(
 ) {
  const row = await db.prepare(`
   SELECT *
-  FROM website_artifacts
-  WHERE tenant_id=? AND id=?
+  FROM website_artifacts a
+  WHERE tenant_id=? AND id=? AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts p
+   JOIN website_specifications s ON s.fact_id=p.fact_id WHERE s.id=a.specification_id)
  `).bind(tenant,id).first();
 
  if (!row) return null;

@@ -78,13 +78,14 @@ export async function saveBusinessFacts(db,tenant,body,actor) {
 export async function listBusinessFacts(db,tenant,candidate) {
  const {results}=await db.prepare(`
  SELECT id,version,parent_id,sha256,source,confidence,verified_on,state,created_at,reviewed_at
- FROM business_fact_versions WHERE tenant_id=? AND candidate_id=? ORDER BY version DESC LIMIT 50
+ FROM business_fact_versions f WHERE tenant_id=? AND candidate_id=?
+ AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts p WHERE p.fact_id=f.id) ORDER BY version DESC LIMIT 50
  `).bind(tenant,candidate).all();
  return results ?? [];
 }
 
 export async function readBusinessFacts(db,tenant,id) {
- const row=await db.prepare('SELECT * FROM business_fact_versions WHERE tenant_id=? AND id=?').bind(tenant,id).first();
+ const row=await db.prepare('SELECT * FROM business_fact_versions f WHERE tenant_id=? AND id=? AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts p WHERE p.fact_id=f.id)').bind(tenant,id).first();
  if (!row) return null;
  const {profile_json,...metadata}=row;
  if (await digest(profile_json)!==row.sha256) throw Error('fact-integrity-failed');
@@ -107,7 +108,8 @@ export async function reviewBusinessFacts(db,tenant,id,sha256,state,actor) {
 
 export async function latestApprovedBusinessFacts(db,tenant,candidate) {
  const row=await db.prepare(`
-  SELECT id FROM business_fact_versions WHERE tenant_id=? AND candidate_id=? AND state='approved'
+  SELECT id FROM business_fact_versions f WHERE tenant_id=? AND candidate_id=? AND state='approved'
+  AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts p WHERE p.fact_id=f.id)
   ORDER BY version DESC LIMIT 1
  `).bind(tenant,candidate).first();
  if (!row) return null;

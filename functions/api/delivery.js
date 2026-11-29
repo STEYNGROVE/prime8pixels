@@ -37,7 +37,7 @@ async function list(request, env) {
         JOIN website_specifications s ON s.id=a.specification_id AND s.state='approved'
         JOIN orchestration_runs r ON r.id=a.run_id AND r.tenant_id=a.tenant_id
         LEFT JOIN business_fact_versions f ON f.id=s.fact_id
-        WHERE a.tenant_id=? AND r.workflow_id=? AND a.state<>'archived' AND (s.fact_id IS NULL OR f.state='approved')
+        WHERE a.tenant_id=? AND r.workflow_id=? AND a.state<>'archived' AND (s.fact_id IS NULL OR (f.state='approved' AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts WHERE fact_id=f.id)))
         ORDER BY a.created_at DESC,a.id LIMIT 50
       `).bind(actor.tenant_id,workflow).all();
       return json({artifacts:results});
@@ -96,7 +96,7 @@ export async function onRequestPost({ request, env }) {
         JOIN orchestration_runs r ON r.id=a.run_id AND r.tenant_id=a.tenant_id
         LEFT JOIN business_fact_versions f ON f.id=s.fact_id
         WHERE a.id=? AND a.tenant_id=? AND r.workflow_id=? AND a.state<>'archived'
-        AND (s.fact_id IS NULL OR f.state='approved')
+        AND (s.fact_id IS NULL OR (f.state='approved' AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts WHERE fact_id=f.id)))
       `).bind(data.artifactId,tenant,row.id).first();
       if (!designArtifact) return json({error:'artifact unavailable'},404);
       data.sourceHash=designArtifact.package_sha256 ?? designArtifact.sha256;
@@ -120,11 +120,11 @@ export async function onRequestPost({ request, env }) {
       db.prepare(`UPDATE delivery_workflows SET stage=?,version=?,score=COALESCE(?,score),quote=COALESCE(?,quote),
         visible=COALESCE(?,visible),updated_at=?,next_review_at=?,attention_at=NULL
         WHERE id=? AND tenant_id=? AND version=?
-        AND (? IS NULL OR EXISTS (SELECT 1 FROM business_fact_versions WHERE id=? AND state='approved'))
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM business_fact_versions WHERE id=? AND state='approved' AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts WHERE fact_id=business_fact_versions.id)))
         AND (? IS NULL OR EXISTS (
           SELECT 1 FROM website_artifacts a JOIN website_specifications s ON s.id=a.specification_id
           WHERE a.id=? AND a.state<>'archived' AND s.state='approved' AND (s.fact_id IS NULL OR EXISTS
-           (SELECT 1 FROM business_fact_versions WHERE id=s.fact_id AND state='approved'))
+           (SELECT 1 FROM business_fact_versions WHERE id=s.fact_id AND state='approved' AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts WHERE fact_id=business_fact_versions.id)))
         ))
         RETURNING id`).bind(next.stage,version,next.score??null,next.quote??null,
           next.visible??null,now,final?null:now+86400*3,row.id,tenant,row.version,quoteFacts?.id ?? null,quoteFacts?.id ?? null,designArtifact?.id ?? null,designArtifact?.id ?? null),

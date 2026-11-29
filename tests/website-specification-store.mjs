@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
-import { readFileSync,readdirSync } from 'node:fs';
+import { DatabaseSync,backup } from 'node:sqlite';
+import { readFileSync,readdirSync,mkdtempSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   createRun,loadRun
@@ -19,7 +21,7 @@ import {
   reconcileJobs,refreshRunState
 } from '../functions/lib/orchestration-reconcile.mjs';
 
-const sql = new DatabaseSync(':memory:');
+let sql = new DatabaseSync(':memory:');
 
 sql.exec('PRAGMA foreign_keys=ON');
 
@@ -627,6 +629,10 @@ assert.equal(quoted.status,200);
 const quoteEvent=sql.prepare("SELECT evidence FROM delivery_events WHERE workflow_id=? AND task='prepare-quote'").get(workflow);
 assert.equal(JSON.parse(quoteEvent.evidence).facts.sha256,factRevision.sha256);
 
+const duplicateSpec=await (await vaultRequest('',{action:'create',run:run.id,fact:factRevision.id,parent:siteSpec.id})).json();
+const duplicateAction={id:duplicateSpec.id,sha256:duplicateSpec.sha256};
+assert.equal((await vaultRequest('',{...duplicateAction,action:'approved'})).status,200);
+const retainedArtifact=await (await vaultRequest('',{...duplicateAction,action:'generate'})).json();
 const revised=await (await vaultRequest('',{...factsBody,parent:factRevision.id,profile:{...profile,name:'Revised workshop'}})).json();
 assert.equal(revised.version,2);
 assert.equal((await vaultRequest('',{...factDecision,state:'revoked'})).status,200);
@@ -648,10 +654,97 @@ assert.deepEqual(sql.prepare('SELECT action FROM website_artifact_retention_even
  .all(siteArtifact.id).map(row=>row.action),['archived','deleted']);
 console.log('APPROVED BUSINESS FACTS, ZIP PROVENANCE, COMMERCIAL LINK AND AUDITED RETENTION: PASS');
 
+const privacyApi=await import('../functions/api/privacy.js');
+const restoreMiddleware=await import('../functions/api/_middleware.js');
+const privacy=(query,body,token=operator,flags={})=>{
+ const endpoint=body?privacyApi.onRequestPost:privacyApi.onRequestGet;
+ return endpoint({env:{...env,INFINITY_ENABLED:'true',...flags},request:new Request(origin+'/api/privacy?'+query,{
+  method:body?'POST':'GET',
+  headers:{Authorization:'Bearer '+token,Origin:origin,'Content-Type':'application/json'},
+  ...(body&&{body:JSON.stringify(body)})
+ })});
+};
+sql.prepare("UPDATE commercial_candidates SET draft=?,draft_state='accepted' WHERE id=?")
+ .run('Synthetic business draft with approved fact / '+factRevision.sha256,candidate);
+const impact=await (await privacy('fact='+factRevision.id)).json();
+assert.ok(impact.categories.includes('email'));
+assert.ok(impact.categories.includes('image'));
+assert.equal(impact.linkedQuotes,1);
+assert.equal(impact.linkedDrafts,1);
+assert.ok(impact.derived.some(item=>item.artifact_id===retainedArtifact.id));
+assert.equal((await privacy('fact='+factRevision.id,null,outsider)).status,404);
+assert.equal((await privacy('fact='+factRevision.id,null,customer)).status,401);
+const requestBody={confirmed:true,fact:factRevision.id,sha256:factRevision.sha256};
+const erasure=await (await privacy('',{...requestBody,action:'request',kind:'erasure'})).json();
+assert.equal(erasure.state,'requested');
+assert.equal((await privacy('',{...requestBody,action:'request',kind:'erasure'})).status,409);
+const decision={...requestBody,id:erasure.id};
+assert.equal((await privacy('',{...decision,sha256:'0'.repeat(64),action:'approve'})).status,409);
+assert.equal((await privacy('',{...decision,action:'erase'},operator,{PRIVACY_ERASURE_ENABLED:'true'})).status,409);
+const temporary=mkdtempSync(join(tmpdir(),'prime8-erasure-'));
+const snapshot=join(temporary,'pre-erasure.db');
+process.on('exit',()=>{
+ try {sql.close();} catch {}
+ rmSync(temporary,{recursive:true,force:true});
+});
+await backup(sql,snapshot);
+assert.equal((await privacy('',{...decision,action:'approve'},operator,{PRIVACY_ERASURE_WAIT_DAYS:'1'})).status,200);
+assert.equal((await vaultRequest('view=fact&id='+factRevision.id)).status,404);
+assert.equal(sql.prepare('SELECT state FROM website_artifacts WHERE id=?').get(retainedArtifact.id).state,'archived');
+assert.equal((await privacy('',{...decision,action:'erase'})).status,403);
+assert.equal((await privacy('',{...decision,action:'erase'},operator,{PRIVACY_ERASURE_ENABLED:'true'})).status,409);
+const clock=Math.floor(Date.now()/1000);
+sql.function('unixepoch',()=>clock+2*86400);
+const verified=await (await privacy('',{...decision,action:'erase'},operator,{
+ PRIVACY_ERASURE_ENABLED:'true',PRIVACY_BACKUP_WINDOW_DAYS:'7'
+})).json();
+sql.function('unixepoch',()=>Math.floor(Date.now()/1000));
+assert.equal(verified.live_erasure_verified,true);
+assert.equal(verified.backup_expires_at-verified.completed_at,7*86400);
+assert.equal(verified.providerWindowElapsed,false);
+const disappeared=sql.prepare('SELECT profile_json,source FROM business_fact_versions WHERE id=?').get(factRevision.id);
+assert.equal(disappeared.profile_json,'{}');
+assert.equal(disappeared.source,'');
+assert.equal(sql.prepare('SELECT html FROM website_artifacts WHERE id=?').get(retainedArtifact.id).html,' ');
+assert.equal(sql.prepare('SELECT draft FROM commercial_candidates WHERE id=?').get(candidate).draft,null);
+assert.equal(JSON.parse(sql.prepare("SELECT evidence FROM delivery_events WHERE workflow_id=? AND task='prepare-quote'").get(workflow).evidence).facts,undefined);
+const journal=await (await privacy('view=ledger')).json();
+assert.equal(JSON.parse(journal.ledger).entries.length,1);
+assert.equal(journal.ledger.includes(profile.email),false);
+assert.equal((await privacy('',{action:'replay',confirmed:true,ledger:journal.ledger},operator,{
+ PRIVACY_ERASURE_ENABLED:'true'
+})).status,403);
+
+sql.close();
+sql=new DatabaseSync(snapshot);
+sql.exec('PRAGMA foreign_keys=ON');
+assert.notEqual(sql.prepare('SELECT profile_json FROM business_fact_versions WHERE id=?').get(factRevision.id).profile_json,'{}');
+const restoreFlags={PRIVACY_ERASURE_ENABLED:'true',PRIVACY_RESTORE_HOLD:'true',PRIVACY_RESTORE_LEDGER_SHA256:journal.sha256};
+const blocked=restoreMiddleware.onRequest({request:new Request(origin+'/api/website-vault'),env:restoreFlags,
+ next(){throw Error('hold did not prevent dispatch');}});
+assert.equal(blocked.status,503);
+assert.equal((await privacy('',{action:'replay',confirmed:true,ledger:journal.ledger+' '},operator,restoreFlags)).status,409);
+assert.equal((await privacy('',{action:'replay',confirmed:true,ledger:journal.ledger},outsider,restoreFlags)).status,409);
+const replay=await (await privacy('',{action:'replay',confirmed:true,ledger:journal.ledger},operator,restoreFlags)).json();
+assert.deepEqual(replay,{verified:1,sha256:journal.sha256,holdRemains:true});
+const confirmation=await (await privacy('view=verify&fact='+factRevision.id)).json();
+assert.equal(confirmation.live_erasure_verified,true);
+assert.equal((await privacy('',{action:'replay',confirmed:true,ledger:journal.ledger},operator,restoreFlags)).status,200);
+const third=await (await vaultRequest('',{...factsBody,parent:revised.id,profile:{...profile,name:'Corrected workshop'}})).json();
+assert.equal((await vaultRequest('',{action:'review-facts',id:third.id,sha256:third.sha256,state:'approved'})).status,200);
+const correctionBody={action:'request',kind:'correction',confirmed:true,fact:revised.id,sha256:revised.sha256,replacement:third.id};
+const correction=await (await privacy('',correctionBody)).json();
+assert.equal(correction.state,'requested');
+assert.equal((await privacy('',{...correctionBody,action:'approve',id:correction.id})).status,200);
+assert.equal((await vaultRequest('view=fact&id='+revised.id)).status,404);
+assert.equal((await vaultRequest('view=fact&id='+third.id)).status,200);
+console.log('FACT IMPACT, CORRECTION, ERASURE, BACKUP EXPIRY AND RESTORE LEDGER REPLAY: PASS');
+
 // Deliberate corruption in disposable test database.
 
 sql.exec(`
- DROP TRIGGER website_specification_immutable
+ DROP TRIGGER website_specification_immutable;
+ DROP TRIGGER website_specification_identity_lock;
 `);
 
 sql.prepare(`

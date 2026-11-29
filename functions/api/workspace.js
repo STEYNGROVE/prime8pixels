@@ -30,7 +30,7 @@ export async function onRequestGet({ request, env }) {
       db.prepare('SELECT * FROM workspace_records WHERE tenant_id=? ORDER BY updated_at DESC LIMIT 100').bind(tenant),
       db.prepare('SELECT record_id,kind,operation,version,performed_at FROM workspace_events WHERE tenant_id=? ORDER BY performed_at DESC LIMIT 50').bind(tenant),
       db.prepare(`SELECT kind,SUM(amount_cents) total FROM workspace_records WHERE tenant_id=? AND
-        ((kind IN ('revenue','cost') AND state='closed') OR (kind='subscription' AND state='active') OR (kind='invoice' AND state!='closed'))
+        ((kind IN ('revenue','cost') AND state='closed') OR (kind='subscription' AND state='active' AND NOT EXISTS (SELECT 1 FROM service_schedules s WHERE s.id=workspace_records.id)) OR (kind='invoice' AND state!='closed'))
         GROUP BY kind`).bind(tenant),
       db.prepare('SELECT COUNT(*) AS count FROM prospects WHERE tenant_id=?').bind(tenant),
       db.prepare('SELECT COUNT(*) AS count FROM projects WHERE tenant_id=?').bind(tenant),
@@ -95,7 +95,8 @@ export async function onRequestPost({ request, env }) {
     const version = updating ? data.version + 1 : 1;
     const change = updating ? db.prepare(`
       UPDATE workspace_records SET title=?,state=?,description=?,amount_cents=?,due_date=?,customer_visible=?,version=?,updated_at=?
-      WHERE id=? AND tenant_id=? AND kind=? AND version=? RETURNING id
+      WHERE id=? AND tenant_id=? AND kind=? AND version=?
+      AND NOT EXISTS (SELECT 1 FROM service_schedules WHERE id=workspace_records.id) RETURNING id
     `).bind(title,data.state,description,data.amount,date,visible,version,now,id,tenant,data.kind,data.version) :
       db.prepare('INSERT INTO workspace_records VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
         .bind(id,tenant,data.kind,title,data.state,description,data.amount,date,visible,version,now);

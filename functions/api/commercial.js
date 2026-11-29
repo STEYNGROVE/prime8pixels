@@ -37,7 +37,10 @@ export async function onRequestGet({request,env}) {
         FROM commercial_candidates c LEFT JOIN delivery_workflows w ON w.id=c.workflow_id AND w.tenant_id=c.tenant_id
         LEFT JOIN workspace_records f ON f.id=c.id AND f.tenant_id=c.tenant_id WHERE c.tenant_id=?
         ORDER BY COALESCE(w.score,0) DESC,c.captured_at DESC,c.title LIMIT 80`).bind(tenant),
-      db.prepare("SELECT COALESCE(SUM(amount_cents),0) cents FROM workspace_records WHERE tenant_id=? AND kind='subscription' AND state='active'").bind(tenant),
+      db.prepare(`SELECT
+       (SELECT COALESCE(SUM(amount_cents),0) FROM workspace_records w WHERE tenant_id=? AND kind='subscription' AND state='active'
+        AND NOT EXISTS (SELECT 1 FROM service_schedules s WHERE s.id=w.id))
+       +(SELECT COALESCE(SUM(monthly_cents),0) FROM service_schedules WHERE tenant_id=? AND state='active') AS cents`).bind(tenant,tenant),
       db.prepare(`SELECT e.action,COUNT(*) count FROM commercial_events e JOIN commercial_candidates c ON c.id=e.candidate_id
         WHERE c.tenant_id=? AND e.occurred_at>=? GROUP BY e.action`).bind(tenant,Math.floor(now/86400)*86400),
     ]);
@@ -140,10 +143,12 @@ export async function onRequestPost({request,env}) {
     // A completed design review is needed before claiming that a concept was prepared.
     const checked=await db.prepare("SELECT id FROM delivery_workflows WHERE id=? AND tenant_id=? AND stage IN ('designed','quoted','approved','onboarded','delivery-ready')").bind(row.workflow_id,tenant).first();
     if (!checked) return json({error:'review the demonstration before drafting outreach'},409);
-    await db.batch([
-      db.prepare("UPDATE commercial_candidates SET draft=?,draft_state='review' WHERE id=? AND tenant_id=?").bind(draft,row.id,tenant),
-      db.prepare("INSERT INTO commercial_events VALUES (?,?,'draft',?)").bind(crypto.randomUUID(),row.id,now),
+    const [saved]=await db.batch([
+      db.prepare(`UPDATE commercial_candidates SET draft=?,draft_state='review' WHERE id=? AND tenant_id=?
+        AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM privacy_hidden_facts WHERE fact_id=?)) RETURNING id`)
+        .bind(draft,row.id,tenant,facts?.id ?? null,facts?.id ?? null),
+      db.prepare("INSERT INTO commercial_events SELECT ?,?,'draft',? WHERE changes()=1").bind(crypto.randomUUID(),row.id,now),
     ]);
-    return json({state:'review',sent:false});
+    return saved.results.length?json({state:'review',sent:false}):json({error:'fact authorization changed'},409);
   } catch { return json({error:'unavailable'},503); }
 }

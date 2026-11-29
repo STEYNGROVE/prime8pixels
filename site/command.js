@@ -1,3 +1,4 @@
+import { setupServiceAdmin } from '/service-admin.js';
 import { setupWebsiteVault } from '/website-vault.js';
 import { extras as pricedExtras } from '/pricing.mjs';
 
@@ -22,6 +23,7 @@ let snapshot;
 let editing;
 let sequence = 0;
 const vault = setupWebsiteVault(() => snapshot?.role === 'operator' ? token : null,t);
+const services = setupServiceAdmin(() => snapshot?.role === 'operator' ? token : null,t,money);
 
 function clearEditor() {
   editing = null;
@@ -57,6 +59,7 @@ function render(data) {
   get('workspace-edit').hidden = get('workspace-overview').hidden = !operator;
   get('workspace-logout').hidden = false;
   get('website-vault').hidden = !operator;
+  if (operator) services.show();
   get('workspace-list').replaceChildren(...data.records.map(row => {
     const li = document.createElement('li');
     li.append(document.createTextNode([types[row.kind], row.title, states[row.state], row.due_date, row.description].filter(Boolean).join(' · ')));
@@ -143,6 +146,7 @@ function signOut() {
   token = null;
   snapshot = null;
   vault.reset();
+  services.reset();
   resetDelivery();
   resetSpecialists();
   clearCommercial();
@@ -605,7 +609,7 @@ async function loadCommercial(identity,revision,selected=commercialPicker.value)
       demonstrations:t('Reviewed demonstrations','Hersiene demonstrasies'),pending_quotes:t('Pending quotations','Hangende kwotasies'),
       approved:t('Customer approvals','Kliëntgoedkeurings'),projects:t('Onboarded projects','Aangeslote projekte'),follow_ups:t('Open follow-ups','Oop opvolgaksies')};
     get('commercial-metrics').textContent=[data.utcDate+' UTC',...Object.entries(labels).map(([key,label])=>label+': '+data.metrics[key]),
-      t('Active monthly recurring revenue: ','Aktiewe maandelikse herhalende inkomste: ')+money(data.recurringCents),
+      t('Projected monthly service value: ','Voorspelde maandelikse dienswaarde: ')+money(data.recurringCents),
       ...data.daily.map(item=>item.action+': '+item.count)].join('\n');
     showCandidate();
   } catch {}

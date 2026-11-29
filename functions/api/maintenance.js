@@ -1,3 +1,4 @@
+import { prepareServiceRenewals } from '../lib/service-renewals.mjs';
 import {
  reserveScheduledExecution
 } from '../lib/specialist-scheduled-budget.mjs';
@@ -85,9 +86,10 @@ export async function onRequestPost({ request, env }) {
           followUps:await prepareFollowUps(env.STUDIO_DB,tenant.id,now)};
       }
     }
+    const renewals=env.SERVICE_RENEWALS_SCHEDULED==='true'?await prepareServiceRenewals(env.STUDIO_DB,now):null;
     const orchestration=await maintainOrchestration(env);
 
-    return json({ completed: true, specialist, commercial, orchestration, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
+    return json({ completed: true, specialist, commercial, orchestration, renewals, removed: results.map(result => result.meta?.changes ?? 0), freshness, due, refresh });
   } catch {
     return json({ error: 'unavailable' }, 503);
   }

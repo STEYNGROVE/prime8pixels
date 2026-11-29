@@ -22,6 +22,12 @@ export function setupWebsiteVault(getToken,t) {
  const artifactRecords=new Map();
  const runRecords=new Map();
  let factSelection;
+ let privacyRequests=[];
+ const privacyChoice=get('privacy-choice'),privacyHash=get('privacy-hash'),replacement=get('privacy-replacement');
+ const privacyDetail=get('privacy-detail');
+ const privacyActions=[...document.querySelectorAll('[data-privacy-action]')];
+ const privacySelection=()=>privacyRequests.find(row=>row.id===privacyChoice.value);
+
  const pageNames={
   home:t('Home','Tuis'),about:t('About','Oor ons'),services:t('Services','Dienste'),
   products:t('Products','Produkte'),gallery:t('Gallery','Galery'),faq:t('FAQ','Vrae'),contact:t('Contact','Kontak')
@@ -51,6 +57,19 @@ export function setupWebsiteVault(getToken,t) {
   packageFact.disabled = busy || packageFact.options.length<2;
   factHash.disabled = busy || !factSelection;
   factForm.querySelector('button').disabled=busy;
+  get('privacy-impact').disabled=busy||!factSelection;
+  get('privacy-request').disabled=busy||!factSelection;
+  get('privacy-correct').disabled=busy||!factSelection||!replacement.value||replacement.value===fact.value;
+  const selectedPrivacy=privacySelection();
+  for (const button of privacyActions) {
+   const action=button.dataset.privacyAction;
+   const matched=selectedPrivacy && privacyHash.value===selectedPrivacy.sha256;
+   const allowed=action==='verify'?selectedPrivacy?.state==='erased':
+    action==='erase'?matched&&selectedPrivacy.state==='approved'&&selectedPrivacy.execute_after*1000<=Date.now():
+     matched&&selectedPrivacy.state==='requested';
+   button.disabled=busy||!allowed;
+  }
+
   get('businesses').disabled=busy;
   const reviewStates={review:['approved','rejected'],approved:['revoked']};
   for (const button of reviews) {
@@ -87,12 +106,12 @@ export function setupWebsiteVault(getToken,t) {
   if (selected && rows.some(row => row.id === selected)) select.value = selected;
  }
 
- async function invoke(params,body) {
+ async function invoke(params,body,endpoint='website-vault') {
   const token = getToken();
   const requestRevision = revision;
   const headers = {Authorization:'Bearer ' + token};
   if (body) headers['Content-Type'] = 'application/json';
-  const response = await fetch('/api/website-vault?' + new URLSearchParams(params),{
+  const response = await fetch('/api/'+endpoint+'?' + new URLSearchParams(params),{
    method:body ? 'POST' : 'GET', headers, body:body && JSON.stringify(body), cache:'no-store'
   });
   if (revision !== requestRevision || token !== getToken()) throw Error();
@@ -236,11 +255,13 @@ export function setupWebsiteVault(getToken,t) {
 
  async function loadFacts(current,selected) {
   options(fact,[]);
+  options(replacement,[]);
   factForm.hidden=!business.value;
   if (business.value) {
    const {facts}=await (await invoke({view:'facts',candidate:business.value})).json();
    if (current!==revision) return;
    options(fact,facts,factLabel,selected);
+   options(replacement,facts.filter(row=>row.state==='approved'),factLabel);
   }
   await loadFact(current);
  }
@@ -294,6 +315,74 @@ export function setupWebsiteVault(getToken,t) {
   }));
  }
 
+ async function privacy(params,body) {
+  return (await invoke(params,body,'privacy')).json();
+ }
+
+ function displayPrivacy(value) {
+  privacyDetail.textContent=JSON.stringify(value,null,2);
+  privacyDetail.hidden=false;
+ }
+
+ async function loadPrivacy(current,selected) {
+  const {requests}=await privacy({view:'requests'});
+  if (current!==revision) return;
+  privacyRequests=requests;
+  options(privacyChoice,requests,row=>row.kind+' · v'+row.fact_version+' · '+row.state,selected);
+  privacyHash.value='';
+ }
+
+ privacyChoice.addEventListener('change',()=>{
+  privacyHash.value='';
+  const entry=privacySelection();
+  if (entry) displayPrivacy(entry);
+  else {privacyDetail.textContent='';privacyDetail.hidden=true;}
+  controls();
+ });
+ for(const field of [privacyHash,replacement]) field.addEventListener('input',controls);
+ get('privacy-load').addEventListener('click',task(current=>loadPrivacy(current)));
+ get('privacy-impact').addEventListener('click',task(async current=>{
+  const result=await privacy({fact:factSelection.id});
+  if (current===revision) displayPrivacy(result);
+ }));
+ for(const [control,kind] of [['privacy-request','erasure'],['privacy-correct','correction']]) {
+  get(control).addEventListener('click',task(async current=>{
+   if (!window.confirm(t('Submit this privacy request for review?','Dien hierdie privaatheidsversoek vir hersiening in?'))) return;
+   const record=await privacy({},{action:'request',confirmed:true,fact:factSelection.id,
+    sha256:factSelection.sha256,kind,...(kind==='correction'&&{replacement:replacement.value})});
+   if (current!==revision) return;
+   get('privacy-panel').open=true;
+   await loadPrivacy(current,record.id);
+   if (current===revision) displayPrivacy(privacySelection());
+  }));
+ }
+ for(const button of privacyActions) button.addEventListener('click',task(async current=>{
+  const action=button.dataset.privacyAction;
+  const record=privacySelection();
+  if (action!=='verify' && !window.confirm(t('Confirm this privacy operation?','Bevestig hierdie privaatheidshandeling?'))) return;
+  const result=action==='verify'?await privacy({view:'verify',fact:record.fact_id})
+   : await privacy({},{action,confirmed:true,id:record.id,fact:record.fact_id,sha256:privacyHash.value});
+  if (current!==revision) return;
+  await loadPrivacy(current,record.id);
+  if (current!==revision) return;
+  displayPrivacy(result);
+  if (action==='approve'||action==='erase') {
+   await loadFacts(current);
+   if (current===revision) await refreshPackageFacts(current);
+  }
+ }));
+ get('privacy-ledger').addEventListener('click',task(async current=>{
+  const result=await privacy({view:'ledger'});
+  if (current!==revision) return;
+  const url=URL.createObjectURL(new Blob([result.ledger],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='erasure-ledger.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  displayPrivacy({sha256:result.sha256});
+ }));
+
  return {
   openBusiness(candidate) {
    get('fact-panel').open=true;
@@ -317,6 +406,13 @@ export function setupWebsiteVault(getToken,t) {
    options(business,[]);
    options(fact,[]);
    options(packageFact,[]);
+   options(privacyChoice,[]);
+   options(replacement,[]);
+   privacyRequests=[];
+   privacyHash.value='';
+   privacyDetail.textContent='';
+   privacyDetail.hidden=true;
+   get('privacy-panel').open=false;
    factSelection=null;
    factHash.value='';
    factLog.textContent='';

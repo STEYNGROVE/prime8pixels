@@ -40,7 +40,7 @@ jobs:
           test -n "$MAINTENANCE_KEY"
           curl --fail --silent --show-error --max-time 45 -X POST -H "Authorization: Bearer $MAINTENANCE_KEY" https://prime8pixels.pages.dev/api/maintenance > maintenance.json
           jq -e '.completed == true' maintenance.json
-          jq '{regionalSnapshots:.freshness,followUpsDue:.due,discoveryRefresh:.refresh,specialist:.specialist,commercial:.commercial,orchestration:.orchestration}' maintenance.json
+          jq '{regionalSnapshots:.freshness,followUpsDue:.due,discoveryRefresh:.refresh,specialist:.specialist,commercial:.commercial,orchestration:.orchestration,renewals:.renewals}' maintenance.json
           if [ "$(jq '.freshness | length' maintenance.json)" -lt 3 ]; then
             echo "::warning::A regional discovery snapshot is absent or expired. Review the source and reimport it."
           fi

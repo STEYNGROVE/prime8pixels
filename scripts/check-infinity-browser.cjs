@@ -314,8 +314,37 @@ async function verify(){
    });
    return route.fulfill({json:{id:evidence,sha256,state:'review',plan:{},events:[]}});
   });
+  let serviceAction;
+  await page.route('**/api/service-renewals',async route=>{
+   assert.equal(route.request().headers().authorization,'Bearer '+token);
+   if (route.request().method()==='POST') serviceAction=route.request().postDataJSON();
+   return route.fulfill({json:{
+    records:[],schedules:[{id:job,title:'Synthetic monthly service',state:'active',monthly_cents:45000,next_due:'2027-01-31',completed:0,overdue:1,revision:1}],
+    periods:[{schedule_id:job,due_on:'2026-11-30',monthly_cents:45000,status:'overdue',quote_state:serviceAction?'approved':'draft'}],
+    projectedMonthlyCents:45000,projectedAnnualCents:540000
+   }});
+  });
+  await page.route('**/api/privacy**',async route=>{
+   assert.equal(route.request().headers().authorization,'Bearer '+token);
+   const params=new URL(route.request().url()).searchParams;
+   return route.fulfill({json:params.get('view')==='requests'?{
+    requests:[{id:run,fact_id:job,fact_version:1,kind:'erasure',state:'erased',sha256}]
+   }:params.get('view')==='verify'?{live_erasure_verified:true,providerWindowElapsed:false}:
+    {categories:['email'],linkedQuotes:1,linkedDrafts:0,derived:[]}});
+  });
   await page.locator('#workspace-token').fill(token);
   await page.getByRole('button',{name:'Open workspace',exact:true}).click();
+  await page.getByRole('button',{name:'Load services'}).click();
+  await page.locator('#service-schedule').selectOption(job);
+  await page.locator('#service-period').selectOption('2026-11-30');
+  await page.locator('#service-period-detail').filter({hasText:'Overdue'}).waitFor();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Approve internal renewal quote'}).click();
+  await page.locator('#service-period-detail').filter({hasText:'Approved'}).waitFor();
+  assert.equal(serviceAction.action,'approve-draft');
+  assert.equal(serviceAction.monthlyCents,45000);
+  assert.equal(serviceAction.confirmed,true);
+
   await page.locator('#vault-fact-panel summary').click();
   await page.locator('#vault-businesses').click();
   await page.locator('#vault-business').selectOption(evidence);
@@ -334,6 +363,14 @@ async function verify(){
   await page.locator('[data-fact-review=approved]').click();
   await page.locator('#vault-fact-log').filter({hasText:'approved'}).waitFor();
   assert.equal(reviewedFacts,true);
+  await page.getByRole('button',{name:'Review privacy impact'}).click();
+  await page.locator('#vault-privacy-detail').filter({hasText:'linkedQuotes'}).waitFor();
+  await page.locator('#vault-privacy-panel summary').click();
+  await page.getByRole('button',{name:'Load privacy requests'}).click();
+  await page.locator('#vault-privacy-choice').selectOption(run);
+  await page.getByRole('button',{name:'Verify erasure'}).click();
+  await page.locator('#vault-privacy-detail').filter({hasText:'live_erasure_verified'}).waitFor();
+
   await page.locator('#vault-fact-panel summary').click();
   await page.locator('#vault-refresh').click();
   await page.locator('#vault-run option[value="'+run+'"]').waitFor({state:'attached'});
@@ -362,6 +399,9 @@ async function verify(){
   assert.equal(await page.evaluate(value=>Object.values(localStorage).includes(value),token),false);
   await page.locator('#workspace-logout').click();
   await page.locator('#website-vault').waitFor({state:'hidden'});
+  await page.locator('#service-admin').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#vault-privacy-detail').textContent(),'');
+  console.log('MOBILE SERVICE RENEWAL AND PRIVACY VERIFICATION: PASS');
   assert.equal(await page.locator('#vault-frame').getAttribute('srcdoc'),null);
   assert.equal(await page.locator('#vault-hash').inputValue(),'');
   console.log('MOBILE VAULT WORKFLOW, HASH CONFIRMATION AND SIGN-OUT: PASS');

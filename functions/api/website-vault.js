@@ -30,7 +30,7 @@ async function handle({request,env}, operation) {
  } catch (error) {
   if (error.message==='invalid-facts') return json({error:'invalid business facts'},400);
   if (['run-not-found'].includes(error.message)) return json({error:'record not found'},404);
-  if (/^(?:review-conflict|run-not-completed|specialist-authorization-incomplete|specification-too-large|artifact-storage-denied)$|fresh specialist authorization required|approved website specification required|capacity reached|business fact insert denied|website fact provenance denied|website facts revoked|website package provenance denied|invalid-site-package|artifact retention denied|deleted artifact identity/.test(error.message)) {
+  if (/^(?:review-conflict|run-not-completed|specialist-authorization-incomplete|specification-too-large|artifact-storage-denied)$|fresh specialist authorization required|approved website specification required|capacity reached|business fact insert denied|website fact provenance denied|website facts revoked|fact withheld|website package provenance denied|invalid-site-package|artifact retention denied|deleted artifact identity/.test(error.message)) {
    return json({error:'vault operation conflicts with current state or capacity'},409);
   }
   return json({error:'vault operation failed'},500);

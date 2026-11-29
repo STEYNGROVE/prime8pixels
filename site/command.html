@@ -31,6 +31,31 @@
 <label><span data-af="Verwagte maandelikse opbrengs per kliënt (R)">Expected monthly revenue per customer (R)</span><input id="forecast-customer" type="number" min="0" max="100000000" value="0"></label>
 <output id="forecast" aria-live="polite"></output>
 </section>
+<section class="launch-panel" id="service-admin" hidden>
+<h2 data-af="Dienshernuwings">Service renewals</h2>
+<div class="launch-actions">
+<button id="service-load" type="button" data-af="Laai dienste">Load services</button>
+<button id="service-prepare" type="button" data-af="Berei interne aanmanings voor">Prepare internal reminders</button>
+</div>
+<output id="service-summary" aria-live="polite"></output>
+<label><span data-af="Intekening">Subscription</span><select id="service-record"></select></label>
+<label><span data-af="Eerste diensdag">First service due date</span><input type="date" id="service-start"></label>
+<button id="service-activate" type="button" data-af="Aktiveer diensskedule">Activate service schedule</button>
+<label><span data-af="Skedule">Schedule</span><select id="service-schedule"></select></label>
+<output id="service-state"></output>
+<div class="launch-actions">
+<button type="button" data-service-action="suspend" data-af="Skort op">Suspend</button>
+<button type="button" data-service-action="resume" data-af="Hervat">Resume</button>
+<button type="button" data-service-action="cancel" data-af="Kanselleer skedule">Cancel schedule</button>
+</div>
+<label><span data-af="Dienstydperk">Service period</span><select id="service-period"></select></label>
+<output id="service-period-detail"></output>
+<div class="launch-actions">
+<button type="button" data-service-action="approve-draft" data-af="Keur interne hernuwingskwotasie goed">Approve internal renewal quote</button>
+<button type="button" data-service-action="complete" data-af="Merk diens voltooi">Mark service complete</button>
+</div>
+<output id="service-message" aria-live="polite"></output>
+</section>
 <section class="launch-panel" id="website-vault" hidden>
 <h2 data-af="Privaat webwerfkluis">Private website vault</h2>
 <details id="vault-fact-panel">
@@ -49,7 +74,29 @@
 <button type="button" data-fact-review="rejected" disabled data-af="Verwerp feite">Reject facts</button>
 <button type="button" data-fact-review="revoked" disabled data-af="Herroep feite">Revoke facts</button>
 </div>
+<div class="launch-actions">
+<button id="vault-privacy-impact" type="button" disabled data-af="Wys privaatheidsimpak">Review privacy impact</button>
+<button id="vault-privacy-request" type="button" disabled data-af="Versoek verwydering">Request erasure</button>
+</div>
+<label><span data-af="Goedgekeurde vervangingsweergawe">Approved replacement version</span><select id="vault-privacy-replacement"></select></label>
+<button id="vault-privacy-correct" type="button" disabled data-af="Versoek regstelling">Request correction</button>
 </details>
+<details id="vault-privacy-panel">
+<summary data-af="Privaatheidsversoeke">Privacy requests</summary>
+<div class="launch-actions">
+<button id="vault-privacy-load" type="button" data-af="Laai privaatheidsversoeke">Load privacy requests</button>
+<button id="vault-privacy-ledger" type="button" data-af="Laai verwyderingsregister af">Download erasure ledger</button>
+</div>
+<label><span data-af="Versoek">Request</span><select id="vault-privacy-choice"></select></label>
+<label><span data-af="Bevestig die presiese SHA-256 van die feite">Confirm exact fact SHA-256</span><input id="vault-privacy-hash" type="text" autocomplete="off" maxlength="64"></label>
+<div class="launch-actions">
+<button type="button" data-privacy-action="approve" disabled data-af="Keur versoek goed">Approve request</button>
+<button type="button" data-privacy-action="reject" disabled data-af="Verwerp versoek">Reject request</button>
+<button type="button" data-privacy-action="erase" disabled data-af="Voer goedgekeurde verwydering uit">Execute approved erasure</button>
+<button type="button" data-privacy-action="verify" disabled data-af="Verifieer verwydering">Verify erasure</button>
+</div>
+</details>
+<pre class="vault-details" id="vault-privacy-detail" hidden></pre>
 <div class="launch-actions"><button id="vault-refresh" type="button" data-af="Laai voltooide werkvloeie">Load completed workflows</button></div>
 <label><span data-af="Werkvloei">Workflow</span><select id="vault-run" disabled></select></label>
 <label><span data-af="Goedgekeurde feite vir die webwerfpakket">Approved facts for the website package</span><select id="vault-package-fact" disabled></select></label>

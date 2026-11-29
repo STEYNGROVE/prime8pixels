@@ -71,8 +71,8 @@ export async function readSpecification(
 ) {
  const row=await db.prepare(`
   SELECT *
-  FROM website_specifications
-  WHERE tenant_id=? AND id=?
+  FROM website_specifications s
+  WHERE tenant_id=? AND id=? AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts p WHERE p.fact_id=s.fact_id)
  `).bind(tenant,id).first();
 
  if(!row) return null;
@@ -96,7 +96,8 @@ export async function readSpecification(
 export async function listSpecifications(db, tenant, runId) {
  const {results} = await db.prepare(`
   SELECT id,run_id,version,sha256,state,created_at,reviewed_at,fact_id,parent_id
-  FROM website_specifications WHERE tenant_id=? AND run_id=?
+  FROM website_specifications s WHERE tenant_id=? AND run_id=?
+  AND NOT EXISTS (SELECT 1 FROM privacy_hidden_facts p WHERE p.fact_id=s.fact_id)
   ORDER BY version DESC LIMIT 50
  `).bind(tenant,runId).all();
  return results ?? [];
