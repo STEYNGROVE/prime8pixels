@@ -1,5 +1,6 @@
 import { pages } from './business-facts.mjs';
 
+// Preview and download regenerate this version from the immutable approved facts.
 export const PACKAGE_VERSION='2.0.0';
 const encoder=new TextEncoder();
 const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

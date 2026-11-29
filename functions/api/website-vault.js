@@ -49,11 +49,20 @@ async function readVisibleArtifact(db,tenant,id) {
  return specification.fact_id && !profile ? null : {...artifact,profile};
 }
 
-function artifactSummary(artifact) {
+async function verifiedBundle(artifact) {
+ if (!artifact.profile) return null;
+ const bundle=await generateWebsitePackage(artifact.profile,artifact.language);
+ if (bundle.packageSha256!==artifact.package_sha256 || bundle.sha256!==artifact.sha256 ||
+     bundle.version!==artifact.generator_version) throw Error('artifact-integrity-failed');
+ return bundle;
+}
+
+function artifactSummary(artifact,bundle) {
  return {
   id:artifact.id, version:artifact.version, sha256:artifact.sha256,
   specificationId:artifact.specification_id, generatorVersion:artifact.generator_version,
-  language:artifact.language, packageSha256:artifact.package_sha256, quality:assessWebsiteArtifact(artifact)
+  language:artifact.language, packageSha256:artifact.package_sha256,
+  quality:bundle ? checkWebsitePackage(bundle.files,bundle.zip.length) : assessWebsiteArtifact(artifact)
  };
 }
 
@@ -95,26 +104,27 @@ export const onRequestGet = context => handle(context,async (db,tenant) => {
  if (!['preview','download','quality','compare','package'].includes(view)) return json({error:'invalid view'},400);
  const artifact = await readVisibleArtifact(db,tenant,id);
  if (!artifact) return result(null);
- const bundle=artifact.profile ? await generateWebsitePackage(artifact.profile,artifact.language) : null;
- if (bundle && (bundle.packageSha256!==artifact.package_sha256 || bundle.sha256!==artifact.sha256 ||
-     bundle.version!==artifact.generator_version)) throw Error('artifact-integrity-failed');
- if (view === 'quality') return json(bundle
-  ? {...artifactSummary(artifact),quality:checkWebsitePackage(bundle.files,bundle.zip.length)}
-  : artifactSummary(artifact));
- if (view === 'package') return bundle ? new Response(bundle.zip,{headers:{
+ const bundle=await verifiedBundle(artifact);
+ if (view === 'quality') return json(artifactSummary(artifact,bundle));
+ if (view === 'package' && !bundle) return result(null);
+ if (bundle && ['download','package'].includes(view)) return new Response(bundle.zip,{headers:{
   'Content-Type':'application/zip','Content-Disposition':'attachment; filename="website.zip"',
   'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'
- }}) : result(null);
+ }});
  if (view === 'compare') {
   const against = params.get('against');
   if (!uuid(against) || against === id) return json({error:'invalid comparison selection'},400);
   const previous = await readVisibleArtifact(db,tenant,against);
   if (previous?.run_id !== artifact.run_id) return result(null);
+  const previousBundle=await verifiedBundle(previous);
+  const currentFiles=bundle?.files ?? {'index.html':artifact.html};
+  const previousFiles=previousBundle?.files ?? {'index.html':previous.html};
   return json({
-   current:artifactSummary(artifact),
-   previous:artifactSummary(previous),
+   current:artifactSummary(artifact,bundle),
+   previous:artifactSummary(previous,previousBundle),
+   changedFiles:[...new Set([...Object.keys(currentFiles),...Object.keys(previousFiles)])].filter(file=>currentFiles[file]!==previousFiles[file]),
    identical:(artifact.package_sha256 ?? artifact.sha256) === (previous.package_sha256 ?? previous.sha256),
-   byteChange:artifact.bytes - previous.bytes
+   byteChange:(bundle?.zip.length ?? artifact.bytes) - (previousBundle?.zip.length ?? previous.bytes)
   });
  }
  const html=view==='preview' && artifact.profile

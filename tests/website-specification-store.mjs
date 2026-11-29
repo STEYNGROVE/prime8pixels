@@ -596,6 +596,11 @@ assert p.read('assets/site.css')
 assert.equal(unzip.status,0,unzip.stderr);
 const packageQuality=await (await vaultRequest('id='+siteArtifact.id+'&view=quality')).json();
 assert.equal(packageQuality.quality.passed,true);
+const packageComparison=await (await vaultRequest('id='+siteArtifact.id+'&view=compare&against='+otherArtifact.id)).json();
+assert.equal(packageComparison.current.quality.passed,true);
+assert.equal(packageComparison.identical,false);
+assert.ok(packageComparison.changedFiles.includes('af/faq.html'));
+assert.equal((await vaultRequest('id='+siteArtifact.id+'&view=download')).headers.get('content-type'),'application/zip');
 const previewAfrikaans=await (await vaultRequest('id='+siteArtifact.id+'&view=preview&lang=af&page=gallery')).text();
 assert.match(previewAfrikaans,/lang="af-ZA"/);
 assert.match(previewAfrikaans,/alt="Fiets"/);
