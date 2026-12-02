@@ -624,7 +624,9 @@ const reviewed=await callDelivery(operator,{action:'advance',id:workflow,version
  confirmed:true,evidence:'Reviewed the private bilingual export',artifactId:siteArtifact.id});
 assert.equal(reviewed.status,200);
 const quoted=await callDelivery(operator,{action:'advance',id:workflow,version:2,confirmed:true,
- evidence:'Approved catalogue pricing',plan:1,extras:[]});
+ evidence:'Approved catalogue pricing',plan:1,extras:[],commercialCosts:{
+  labourHours:1,paymentFeeBps:0,hostingCents:0,computeCents:0,overheadCents:0,contingencyCents:0
+ }});
 assert.equal(quoted.status,200);
 const quoteEvent=sql.prepare("SELECT evidence FROM delivery_events WHERE workflow_id=? AND task='prepare-quote'").get(workflow);
 assert.equal(JSON.parse(quoteEvent.evidence).facts.sha256,factRevision.sha256);
