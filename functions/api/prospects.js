@@ -1,19 +1,14 @@
-import { digest, json, readJson } from '../lib/http.mjs';
+import { authenticateOperator } from '../lib/owner-access.mjs';
+import { json, readJson } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
 
-async function operator(request, db) {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256 = ? AND role = 'operator' AND expires_at > ?")
-    .bind(await digest(token), Math.floor(Date.now() / 1000)).first();
-}
 const kinds = ['website-unknown','outdated','mobile','booking','catalogue','seo','enquiry','automation'];
 const enabled = env => env.PROSPECTS_ENABLED === 'true' && env.STUDIO_DB;
 
 export async function onRequestGet({ request, env }) {
   if (!enabled(env)) return json({ error: 'unavailable' }, 503);
   try {
-    const credential = await operator(request, env.STUDIO_DB);
+    const credential = await authenticateOperator(request, env);
     if (!credential) return json({ error: 'operator required' }, 401);
     const { results } = await env.STUDIO_DB.prepare(
       'SELECT business_name, source_url, evidence, opportunity, kind, observed_at, confidence FROM prospects WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
@@ -32,7 +27,7 @@ export async function onRequestPost({ request, env }) {
   if (!source || !fields[0] || fields[0].length > 100 || !fields[1] || fields[1].length > 600 ||
       !fields[2] || fields[2].length > 600 || data.reviewed !== true) return json({ error: 'invalid' }, 400);
   try {
-    const credential = await operator(request, env.STUDIO_DB);
+    const credential = await authenticateOperator(request, env);
     if (!credential) return json({ error: 'operator required' }, 401);
     const kind = kinds.includes(data.kind) ? data.kind : null;
     const observed = typeof data.observedAt === 'string' ? data.observedAt : '';

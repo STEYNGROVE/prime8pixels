@@ -1,5 +1,6 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import {
-  digest,json,readJson,takeQuota
+  json,readJson,takeQuota
 } from '../lib/http.mjs';
 
 import {
@@ -15,21 +16,6 @@ const enabled = env =>
 const uid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function operator(request,db,now) {
-  const token = request.headers
-    .get('Authorization')
-    ?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-
-  if (!token) return null;
-
-  return db.prepare(`
-    SELECT tenant_id FROM credentials
-    WHERE token_sha256=?
-      AND role='operator'
-      AND expires_at>?
-  `).bind(await digest(token),now).first();
-}
-
 export async function onRequestGet({request,env}) {
   if (!enabled(env)) {
     return json({error:'unavailable'},503);
@@ -39,7 +25,7 @@ export async function onRequestGet({request,env}) {
   const now = Math.floor(Date.now()/1000);
 
   try {
-    const actor = await operator(request,db,now);
+    const actor = await authenticateOperator(request, env, now);
 
     if (!actor) {
       return json({error:'operator required'},401);
@@ -103,7 +89,7 @@ export async function onRequestPost({request,env}) {
   const now = Math.floor(Date.now()/1000);
 
   try {
-    const actor = await operator(request,db,now);
+    const actor = await authenticateOperator(request, env, now);
 
     if (!actor) {
       return json({error:'operator required'},401);

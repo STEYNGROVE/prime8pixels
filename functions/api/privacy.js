@@ -1,3 +1,4 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import { digest, json, readJson } from '../lib/http.mjs';
 import { privacyId, factImpact, requestFactPrivacy, decideFactPrivacy, executeFactPrivacy, verifyFactPrivacy,
  exportFactErasureLedger, replayFactErasureLedger, listFactPrivacyRequests } from '../lib/fact-privacy.mjs';
@@ -9,14 +10,11 @@ function days(value,fallback,min,max) {
 
 async function access({request,env},operation) {
  if (!env.STUDIO_DB || env.INFINITY_ENABLED!=='true') return json({error:'unavailable'},503);
- const token=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
- if (!token) return json({error:'operator required'},401);
  try {
-  const hash=await digest(token);
   const db=env.STUDIO_DB;
-  const account=await db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256=? AND role='operator' AND expires_at>unixepoch()").bind(hash).first();
+  const account = await authenticateOperator(request, env);
   if (!account) return json({error:'operator required'},401);
-  return await operation(db,account.tenant_id,await digest('fact-privacy:'+hash));
+  return await operation(db,account.tenant_id,await digest('fact-privacy:'+account.tokenHash));
  } catch {
   return json({error:'privacy operation unavailable'},503);
  }

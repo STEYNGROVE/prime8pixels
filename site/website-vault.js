@@ -1,3 +1,4 @@
+import { authHeaders } from '/owner-browser.js';
 import { createBusinessFactEditor } from '/business-fact-editor.js';
 
 export function setupWebsiteVault(getToken,t) {
@@ -109,7 +110,7 @@ export function setupWebsiteVault(getToken,t) {
  async function invoke(params,body,endpoint='website-vault') {
   const token = getToken();
   const requestRevision = revision;
-  const headers = {Authorization:'Bearer ' + token};
+  const headers = {...authHeaders(token)};
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch('/api/'+endpoint+'?' + new URLSearchParams(params),{
    method:body ? 'POST' : 'GET', headers, body:body && JSON.stringify(body), cache:'no-store'

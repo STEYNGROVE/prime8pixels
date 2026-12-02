@@ -269,6 +269,7 @@ async function setupPrime() {
 }
 setupPrime();
 
+let prospectOwnerSession = false;
 async function setupAccountFeatures() {
   let features;
   try {
@@ -280,9 +281,15 @@ async function setupAccountFeatures() {
   }
   byId('portal').hidden = !features.portal;
   byId('updates').hidden = !features.crm;
-  byId('prospect-save').hidden = !features.prospects;
-  byId('prospect-list').hidden = !features.prospects;
-  byId('prospect-auth').hidden = !features.prospects;
+  if (!features.prospects) return;
+  const { getOwnerStatus, ownerWorkspace } = await import('/owner-browser.js');
+  const owner = await getOwnerStatus();
+  prospectOwnerSession = owner.signedIn === true;
+  byId('prospect-save').hidden = byId('prospect-list').hidden = !owner.legacy && !prospectOwnerSession;
+  byId('prospect-auth').hidden = !owner.legacy;
+  const link = byId('prospect-owner-link');
+  link.hidden = owner.legacy || prospectOwnerSession || owner.unavailable;
+  link.href = ownerWorkspace(owner);
 }
 let portalRequest;
 byId('portal-clear').addEventListener('click', () => {
@@ -577,6 +584,7 @@ async function setupDiscovery() {
 }
 setupDiscovery();
 
+const prospectHeaders = token => prospectOwnerSession ? {} : { Authorization: 'Bearer ' + token };
 byId('prospect-save').addEventListener('click', async () => {
   if (!byId('qualify').reportValidity()) return;
   const status = byId('prospect-status');
@@ -584,13 +592,13 @@ byId('prospect-save').addEventListener('click', async () => {
   byId('prospect-token').value = '';
   try {
     const response = await fetch('/api/prospects', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...prospectHeaders(token) },
       body: JSON.stringify({ ...reviewFields(), reviewed: byId('research-reviewed').checked,
         kind: byId('research-kind').value, observedAt: byId('research-date').value,
         confidence: byId('research-confidence').value === 'measured' ? 'observed' : byId('research-confidence').value }),
     });
     if (response.status === 409) status.textContent = message('This source is already in your CRM.', 'Hierdie bron is reeds in jou CRM.');
-    else if (response.status === 401) status.textContent = message('Enter a valid operator access code.', 'Gee ’n geldige operateurtoegangskode.');
+    else if (response.status === 401) status.textContent = message('Sign in to access the CRM.', 'Meld aan vir CRM-toegang.');
     else if (!response.ok) throw new Error();
     else status.textContent = message('Reviewed prospect saved in your CRM.', 'Hersiene vooruitsig is in jou CRM gestoor.');
   } catch {
@@ -604,14 +612,14 @@ byId('prospect-list').addEventListener('click', async () => {
   byId('prospect-token').value = '';
   byId('prospect-records').replaceChildren();
   try {
-    const response = await fetch('/api/prospects', { headers: { Authorization: 'Bearer ' + token } });
+    const response = await fetch('/api/prospects', { headers: prospectHeaders(token) });
     if (!response.ok) throw new Error();
     const { prospects } = await response.json();
     list(byId('prospect-records'), prospects.map(row => [row.business_name, row.source_url, row.evidence, row.opportunity, row.observed_at, row.confidence].filter(Boolean).join(' · ')));
     status.textContent = prospects.length ? message('Saved prospects loaded.', 'Gestoorde vooruitsigte is gelaai.')
       : message('There are no saved prospects for this operator.', 'Daar is geen gestoorde vooruitsigte vir hierdie operateur nie.');
   } catch {
-    status.textContent = message('Could not load records. Check the operator access code.', 'Kon nie inskrywings laai nie. Gaan die operateurtoegangskode na.');
+    status.textContent = message('Could not load records. Check your sign-in.', 'Kon nie inskrywings laai nie. Gaan jou aanmelding na.');
   }
 });
 

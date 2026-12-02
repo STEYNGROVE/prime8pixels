@@ -9,8 +9,32 @@
 <header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="/factory" data-local="/factory" data-af="Webwerfbouer">Factory</a><a href="mailto:prim8pixels777@gmail.com" data-af="Ondersteuning">Support</a></nav><a class="btn small" href="/af/command" data-switch lang="af">Afrikaans</a></header>
 <main class="launch" id="main" tabindex="-1">
 <section class="launch-intro"><p class="eyebrow">INFINITY X</p><h1 data-af="Privaat werkruimte">Private workspace</h1>
-<p data-af="Gebruik jou private toegangskode. Kliënte sien slegs die inskrywings wat met hul eie rekening gedeel is.">Use your private access code. Customers see only records shared with their own account.</p></section>
+<p data-af="Kliënte kan hul private toegangskode gebruik om gedeelde inskrywings te sien.">Customers can use their private access code to view records shared with their account.</p></section>
 <section class="launch-panel">
+<div id="owner-login" hidden>
+<h2 data-af="Eienaar-aanmelding">Owner sign-in</h2>
+<a id="owner-sign-in-link" class="btn small" href="/command" hidden data-af="Meld deur Cloudflare Access aan">Continue through Cloudflare Access</a>
+<form id="owner-pin-form" hidden>
+<label><span data-af="Vier-syfer-PIN">Four-digit PIN</span><input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label>
+<button type="submit" class="btn small" data-af="Meld aan">Sign in</button>
+</form>
+<button id="owner-passkey" type="button" hidden data-af="Gebruik ’n wagsleutel">Use a passkey</button>
+<details id="owner-reset" hidden>
+<summary data-af="Stel die PIN op of terug">Set up or reset PIN</summary>
+<p id="owner-recovery-help" data-af="Gebruik ’n eenmalige herstelkode wat privaat deur jou Cloudflare-administrateur uitgereik is.">Use a one-time recovery code issued privately by your Cloudflare administrator.</p>
+<form id="owner-reset-form">
+<label id="owner-recovery-label"><span data-af="Eenmalige herstelkode">One-time recovery code</span><input id="owner-recovery" type="password" autocomplete="off" maxlength="64" pattern="[0-9a-f]{64}" required></label>
+<label><span data-af="Nuwe vier-syfer-PIN">New four-digit PIN</span><input id="owner-new-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+<label><span data-af="Bevestig PIN">Confirm PIN</span><input id="owner-confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+<button type="submit" class="btn small" data-af="Stoor PIN">Save PIN</button>
+</form>
+</details>
+<div id="owner-session" hidden>
+<button id="owner-add-passkey" type="button" hidden data-af="Voeg ’n wagsleutel by">Add a passkey</button>
+<button id="owner-logout" type="button" data-af="Meld af">Sign out</button>
+</div>
+<output id="owner-status" aria-live="polite"></output>
+</div>
 <form id="workspace-auth">
 <label><span data-af="Privaat toegangskode">Private access code</span><input id="workspace-token" type="password" pattern="[0-9a-f]{64}" autocomplete="off" required></label>
 <div class="launch-actions"><button type="submit" class="btn small" data-af="Maak werkruimte oop">Open workspace</button><button id="workspace-logout" type="button" hidden data-af="Meld af">Sign out</button></div>

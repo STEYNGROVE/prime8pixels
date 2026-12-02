@@ -1,3 +1,4 @@
+import { getOwnerStatus, ownerWorkspace } from '/owner-browser.js';
 import { reviewCsv, qualify, fromAudit } from '/opportunity-model.mjs';
 
 const get = id => document.getElementById(id);
@@ -167,6 +168,7 @@ get('report-quote').addEventListener('click', () => {
   location.href = lang('/#quote', '/af/#quote');
 });
 
+let marketingOwnerSession = false;
 async function setupPrivacy() {
   const route = '/api/marketing';
   const form = get('marketing-privacy');
@@ -175,7 +177,15 @@ async function setupPrivacy() {
     if (!response.ok || !(await response.json()).enabled) return;
   } catch { return; }
   form.hidden = false;
-  get('marketing-ops').hidden = false;
+  const owner = await getOwnerStatus();
+  marketingOwnerSession = owner.signedIn === true;
+  get('marketing-ops').hidden = owner.unavailable === true;
+  const ownerLink = get('marketing-owner-link');
+  ownerLink.href = ownerWorkspace(owner);
+  ownerLink.hidden = owner.legacy || marketingOwnerSession;
+  get('marketing-admin').hidden = !owner.legacy && !marketingOwnerSession;
+  get('marketing-admin-token').required = Boolean(owner.legacy);
+  get('marketing-admin-token').closest('label').hidden = !owner.legacy;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const result = get('marketing-result');
@@ -219,7 +229,7 @@ admin.addEventListener('submit', async event => {
   const token = get('marketing-admin-token').value;
   get('marketing-admin-token').value = '';
   const action = adminAction.value;
-  const headers = { Authorization: 'Bearer ' + token };
+  const headers = marketingOwnerSession ? {} : { Authorization: 'Bearer ' + token };
   const button = admin.querySelector('button');
   button.disabled = true;
   try {
@@ -254,7 +264,7 @@ admin.addEventListener('submit', async event => {
     get('marketing-admin-reference').value = '';
     get('marketing-admin-verified').checked = false;
   } catch {
-    result.textContent = lang('Could not complete the operator action. Verify the access code and evidence.', 'Kon nie die operateuraksie voltooi nie. Gaan die toegangskode en bewyse na.');
+    result.textContent = lang('Could not complete the operator action. Check your sign-in and evidence.', 'Kon nie die operateuraksie voltooi nie. Gaan jou aanmelding en bewyse na.');
   } finally {
     button.disabled = false;
   }

@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - run: npm ci
       - run: node --disable-warning=ExperimentalWarning scripts/check-api.mjs
       - run: node scripts/check-standalone.mjs
       - run: sh scripts/build-cloudflare.sh
@@ -35,6 +36,7 @@ jobs:
           done
           node scripts/check-browser.cjs
           node scripts/check-infinity-browser.cjs
+          node --disable-warning=ExperimentalWarning scripts/check-owner-mobile.cjs
       - run: |
           python3 - <<'PY'
           import gzip

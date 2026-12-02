@@ -1,3 +1,4 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import { digest, json, readJson, takeQuota } from '../lib/http.mjs';
 
 const purpose = 'marketing-email';
@@ -10,12 +11,6 @@ const versioned = code => /^[0-9a-f]{64}$/.test(code);
 const generate = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
 const subjectId = (key, tenant, email) => digest(JSON.stringify([purpose, key, tenant, email]));
 
-async function operator(request, db, now) {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256=? AND role='operator' AND expires_at>?")
-    .bind(await digest(token), now).first();
-}
 
 const purge = (db, tenant, now) => [
   db.prepare('DELETE FROM marketing_consent WHERE tenant_id=? AND expires_at<=?').bind(tenant, now),
@@ -38,7 +33,7 @@ export async function onRequestGet({ request, env }) {
   try {
     const now = Math.floor(Date.now() / 1000);
     const db = env.STUDIO_DB;
-    const credential = await operator(request, db, now);
+    const credential = await authenticateOperator(request, env, now);
     if (!credential) return json({ error: 'operator required' }, 401);
     const tenant = credential.tenant_id;
     const results = await db.batch([
@@ -77,7 +72,7 @@ export async function onRequestPost({ request, env }) {
       return json({ completed: Boolean(add[1].results?.length) });
     }
 
-    const credential = await operator(request, db, now);
+    const credential = await authenticateOperator(request, env, now);
     if (!credential) return json({ error: 'operator required' }, 401);
     const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
     const reference = typeof data.reference === 'string' ? data.reference.trim() : '';

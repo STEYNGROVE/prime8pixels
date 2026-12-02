@@ -1,17 +1,12 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
-import { digest,json,readJson,takeQuota } from '../lib/http.mjs';
+import { json,readJson,takeQuota } from '../lib/http.mjs';
 import { onRequestPost as auditRequest,publicUrl } from './audit.js';
 import { importOpportunities,prepareFollowUps } from '../lib/commercial.mjs';
 import { prepareStep } from '../lib/delivery.mjs';
 
 const enabled=env=>env.COMMERCIAL_ENABLED==='true'&&env.STUDIO_DB&&env.QUOTA_SECRET;
 const uid=/^[0-9a-f-]{36}$/;
-async function operator(request,db,now) {
-  const token=request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256=? AND role='operator' AND expires_at>?")
-    .bind(await digest(token),now).first();
-}
 const approvedOutreach=action=>['draft','accept-draft'].includes(action);
 
 export async function onRequestGet({request,env}) {
@@ -19,7 +14,7 @@ export async function onRequestGet({request,env}) {
   const db=env.STUDIO_DB;
   const now=Math.floor(Date.now()/1000);
   try {
-    const actor=await operator(request,db,now);
+    const actor=await authenticateOperator(request, env, now);
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
     const [counters,leads,revenue,events]=await db.batch([
@@ -44,6 +39,10 @@ export async function onRequestGet({request,env}) {
       db.prepare(`SELECT e.action,COUNT(*) count FROM commercial_events e JOIN commercial_candidates c ON c.id=e.candidate_id
         WHERE c.tenant_id=? AND e.occurred_at>=? GROUP BY e.action`).bind(tenant,Math.floor(now/86400)*86400),
     ]);
+    if (actor.ownerGeneration !== undefined) {
+      await db.prepare(`UPDATE owner_auth SET commercial_verified_at=?
+        WHERE id=1 AND generation=? AND commercial_verified_at IS NULL`).bind(now, actor.ownerGeneration).run();
+    }
     return json({ metrics:counters.results[0], candidates:leads.results, recurringCents:revenue.results[0].cents,
       daily:events.results, utcDate:new Date(now*1000).toISOString().slice(0,10), outboundEnabled:false });
   } catch { return json({error:'unavailable'},503); }
@@ -91,7 +90,7 @@ export async function onRequestPost({request,env}) {
   const db=env.STUDIO_DB;
   const now=Math.floor(Date.now()/1000);
   try {
-    const actor=await operator(request,db,now);
+    const actor=await authenticateOperator(request, env, now);
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
     if (data.action==='import' || data.action==='follow-ups') {

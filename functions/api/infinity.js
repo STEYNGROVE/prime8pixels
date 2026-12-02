@@ -1,6 +1,6 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import {
- json,
- digest
+ json
 } from '../lib/http.mjs';
 
 export async function onRequestGet({
@@ -18,29 +18,10 @@ export async function onRequestGet({
 
  try{
 
-  const token=(
-   request.headers.get('Authorization')??''
-  ).match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-
-  if(!token){
-   return json({
-    error:'operator required'
-   },401);
-  }
-
   const db=env.STUDIO_DB;
   const now=Math.floor(Date.now()/1000);
 
-  const credential=await db.prepare(`
-   SELECT tenant_id
-   FROM credentials
-   WHERE token_sha256=?
-   AND role='operator'
-   AND expires_at>?
-  `).bind(
-   await digest(token),
-   now
-  ).first();
+  const credential = await authenticateOperator(request, env, now);
 
   if(!credential){
    return json({

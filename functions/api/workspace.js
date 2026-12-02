@@ -1,22 +1,16 @@
-import { digest, json, readJson, takeQuota } from '../lib/http.mjs';
+import { authenticate } from '../lib/owner-access.mjs';
+import { json, readJson, takeQuota } from '../lib/http.mjs';
 
 const kinds = ['customer','contact','quote','proposal','requirement','milestone','approval','revision','support','subscription','renewal','communication','invoice','revenue','cost','feedback'];
 const moneyKinds = ['quote','proposal','subscription','invoice','revenue','cost'];
 const customerKinds = ['requirement','milestone','revision','support','renewal','feedback'];
 const ready = env => env.WORKSPACE_ENABLED === 'true' && env.STUDIO_DB;
 
-async function identity(request, db) {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare('SELECT tenant_id,role FROM credentials WHERE token_sha256=? AND expires_at>?')
-    .bind(await digest(token), Math.floor(Date.now() / 1000)).first();
-}
-
 export async function onRequestGet({ request, env }) {
   if (!ready(env)) return json({ error: 'unavailable' }, 503);
   const db = env.STUDIO_DB;
   try {
-    const actor = await identity(request, db);
+    const actor = await authenticate(request, env);
     if (!actor) return json({ error: 'authentication required' }, 401);
     const tenant = actor.tenant_id;
     if (actor.role !== 'operator') {
@@ -78,7 +72,7 @@ export async function onRequestPost({ request, env }) {
         !Number.isFinite(+parsed) || parsed.toISOString().slice(0,10) !== date)) ||
       (data.visible === true && !customerKinds.includes(data.kind))) return json({ error: 'invalid' }, 400);
   try {
-    const actor = await identity(request, db);
+    const actor = await authenticate(request, env);
     if (!actor) return json({ error: 'authentication required' }, 401);
     const tenant = actor.tenant_id;
     const now = Math.floor(Date.now()/1000);

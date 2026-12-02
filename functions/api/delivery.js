@@ -1,16 +1,11 @@
+import { authenticate } from '../lib/owner-access.mjs';
 import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
-import { digest, json, readJson } from '../lib/http.mjs';
+import { json, readJson } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
 import { prepareStep } from '../lib/delivery.mjs';
 
 const active = env => Boolean(env.DELIVERY_ENABLED === 'true' && env.STUDIO_DB);
 const uuid = /^[0-9a-f-]{36}$/;
-async function identity(request, db, now) {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare('SELECT tenant_id,role FROM credentials WHERE token_sha256=? AND expires_at>?')
-    .bind(await digest(token), now).first();
-}
 
 export function onRequestGet({ request, env }) {
   return list(request, env);
@@ -21,7 +16,7 @@ async function list(request, env) {
   const db = env.STUDIO_DB;
   const now = Math.floor(Date.now()/1000);
   try {
-    const actor = await identity(request, db, now);
+    const actor = await authenticate(request, env, now);
     if (!actor) return json({ error: 'authentication required' }, 401);
     if (actor.role === 'customer') {
       const { results } = await db.prepare(`SELECT id,title,stage,version,quote FROM delivery_workflows
@@ -61,7 +56,7 @@ export async function onRequestPost({ request, env }) {
   const db = env.STUDIO_DB;
   const now = Math.floor(Date.now()/1000);
   try {
-    const actor = await identity(request, db, now);
+    const actor = await authenticate(request, env, now);
     if (!actor) return json({ error: 'authentication required' }, 401);
     const tenant = actor.tenant_id;
     if (data.action === 'create') {

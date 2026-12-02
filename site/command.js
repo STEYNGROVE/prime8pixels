@@ -1,3 +1,5 @@
+import { authHeaders, ownerSession } from '/owner-browser.js';
+import { setupOwnerLogin } from '/owner-login.js';
 import { setupServiceAdmin } from '/service-admin.js';
 import { setupWebsiteVault } from '/website-vault.js';
 import { extras as pricedExtras } from '/pricing.mjs';
@@ -57,7 +59,7 @@ function render(data) {
   const operator = data.role === 'operator';
   get('workspace-records').hidden = false;
   get('workspace-edit').hidden = get('workspace-overview').hidden = !operator;
-  get('workspace-logout').hidden = false;
+  get('workspace-logout').hidden = token === ownerSession;
   get('website-vault').hidden = !operator;
   if (operator) services.show();
   get('workspace-list').replaceChildren(...data.records.map(row => {
@@ -119,7 +121,7 @@ function render(data) {
   refreshForecast();
 }
 async function load(identity, revision) {
-  const response = await fetch('/api/workspace', { headers: { Authorization: 'Bearer ' + identity } });
+  const response = await fetch('/api/workspace', { headers: authHeaders(identity) });
   if (!response.ok) throw Error();
   const data = await response.json();
   if (revision !== sequence) return;
@@ -172,7 +174,7 @@ edit.addEventListener('submit', async event => {
   button.disabled = true;
   try {
     const response = await fetch('/api/workspace', {
-      method:'POST', headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'}, body:JSON.stringify(body),
+      method:'POST', headers:{...authHeaders(identity),'Content-Type':'application/json'}, body:JSON.stringify(body),
     });
     if (!response.ok) throw Error();
     if (revision !== sequence) return;
@@ -275,7 +277,7 @@ function renderSelected() {
 async function loadDeliveryArtifacts(workflow) {
   const identity=token,revision=sequence;
   try {
-    const response=await fetch('/api/delivery?artifacts='+encodeURIComponent(workflow),{headers:{Authorization:'Bearer '+identity}});
+    const response=await fetch('/api/delivery?artifacts='+encodeURIComponent(workflow),{headers:authHeaders(identity)});
     if (!response.ok) return;
     const data=await response.json();
     if (revision!==sequence || selectedWorkflow()?.id!==workflow || selectedWorkflow()?.stage!=='qualified' ||
@@ -288,7 +290,7 @@ async function loadDeliveryArtifacts(workflow) {
 deliveryList.addEventListener('change',renderSelected);
 async function loadDelivery(identity, revision, selected = deliveryList.value) {
   try {
-    const response = await fetch('/api/delivery',{headers:{Authorization:'Bearer '+identity}});
+    const response = await fetch('/api/delivery',{headers:authHeaders(identity)});
     if (!response.ok || revision!==sequence) return;
     const data = await response.json();
     if (revision!==sequence) return;
@@ -323,7 +325,7 @@ async function submitDelivery(form, payload) {
   button.disabled = true;
   try {
     const response = await fetch('/api/delivery',{
-      method:'POST',headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},body:JSON.stringify(payload),
+      method:'POST',headers:{...authHeaders(identity),'Content-Type':'application/json'},body:JSON.stringify(payload),
     });
     if (revision!==sequence) return;
     if (response.status===409) {
@@ -422,7 +424,7 @@ function showSpecialist() {
 }
 async function loadSpecialists(identity,revision,selected=jobSelect.value) {
   try {
-    const response=await fetch('/api/specialists',{headers:{Authorization:'Bearer '+identity}});
+    const response=await fetch('/api/specialists',{headers:authHeaders(identity)});
     if (!response.ok||revision!==sequence) return;
     const data=await response.json();
     if (revision!==sequence) return;
@@ -448,7 +450,7 @@ async function specialistAction(button,payload) {
   button.disabled=true;
   try {
     const response=await fetch('/api/specialists',{method:'POST',
-      headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      headers:{...authHeaders(identity),'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if (!response.ok) throw Error();
     const data=await response.json();
     if (revision!==sequence) return;
@@ -476,7 +478,7 @@ get('support-form').addEventListener('submit',async event=>{
   const button=event.currentTarget.querySelector('[type=submit]');
   button.disabled=true;
   try {
-    const response=await fetch('/api/workspace',{method:'POST',headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},
+    const response=await fetch('/api/workspace',{method:'POST',headers:{...authHeaders(identity),'Content-Type':'application/json'},
       body:JSON.stringify({action:'request-support',kind:'support',state:'open',visible:true,amount:0,title:fields.subject.value,description:fields.details.value})});
     if (!response.ok) throw Error();
     if (revision!==sequence) return;
@@ -508,7 +510,7 @@ async function loadProof(row,selected) {
   showProof();
   if (!row || !identity) return;
   try {
-    const response=await fetch('/api/corroboration?candidate='+encodeURIComponent(row.id),{headers:{Authorization:'Bearer '+identity}});
+    const response=await fetch('/api/corroboration?candidate='+encodeURIComponent(row.id),{headers:authHeaders(identity)});
     if (revision!==sequence || candidate()?.id!==row.id || !response.ok) return;
     const data=await response.json();
     if (revision!==sequence || candidate()?.id!==row.id) return;
@@ -528,7 +530,7 @@ async function recordProof(action) {
     observation:fields.observation.value,observedAt:fields.date.value}
     : {action,candidate:row.id,id:proofPicker.value,confirmed:true};
   try {
-    const response=await fetch('/api/corroboration',{method:'POST',headers:{Authorization:'Bearer '+identity,
+    const response=await fetch('/api/corroboration',{method:'POST',headers:{...authHeaders(identity),
       'Content-Type':'application/json'},body:JSON.stringify(body)});
     const result=await response.json();
     if (revision!==sequence || candidate()?.id!==row.id) return;
@@ -597,7 +599,7 @@ function showCandidate() {
 }
 async function loadCommercial(identity,revision,selected=commercialPicker.value) {
   try {
-    const response=await fetch('/api/commercial',{headers:{Authorization:'Bearer '+identity}});
+    const response=await fetch('/api/commercial',{headers:authHeaders(identity)});
     if (!response.ok||revision!==sequence) return;
     const data=await response.json();
     if (revision!==sequence) return;
@@ -622,7 +624,7 @@ async function commercialAction(button,action) {
   get('commercial-message').textContent='';
   try {
     const response=await fetch('/api/commercial',{method:'POST',
-      headers:{Authorization:'Bearer '+identity,'Content-Type':'application/json'},body:JSON.stringify({
+      headers:{...authHeaders(identity),'Content-Type':'application/json'},body:JSON.stringify({
       action,id:row?.id,confirmed:get('commercial-confirm').checked,observedAt:get('commercial-date').value,
       evidence:get('commercial-evidence').value,url:get('commercial-url').value,permission:get('commercial-permission').checked,
       language:af?'af':'en',draft:row?.draft,
@@ -736,6 +738,7 @@ get('commercial-workflow').addEventListener('click',()=>{
  });
 
  window.addEventListener('pagehide',clear);
+ document.addEventListener('owner:signed-out',clear);
 
  const sections=[
 
@@ -982,6 +985,7 @@ get('commercial-workflow').addEventListener('click',()=>{
   credential.type='password';
   credential.autocomplete='off';
   credential.maxLength=64;
+  credential.hidden=token===ownerSession;
 
   credential.placeholder=language(
    'Operator access code',
@@ -1028,7 +1032,7 @@ get('commercial-workflow').addEventListener('click',()=>{
    if(busy)return;
 
    const id=workflowId.value.trim();
-   const token=credential.value.trim();
+   const access = token === ownerSession ? ownerSession : credential.value.trim();
    const confirmed=confirmation.checked;
 
    credential.value='';
@@ -1037,12 +1041,12 @@ get('commercial-workflow').addEventListener('click',()=>{
 
    if(
     !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) ||
-    !/^[a-f0-9]{64}$/.test(token)
+    access !== ownerSession && !/^[a-f0-9]{64}$/.test(access)
    ){
 
     result.textContent=language(
-     'Valid run UUID and operator code required.',
-     'Geldige UUID en operateurskode vereis.'
+     'A valid run ID and owner access are required.',
+     '’n Geldige lopie-ID en eienaartoegang word vereis.'
     );
 
     return;
@@ -1079,7 +1083,7 @@ get('commercial-workflow').addEventListener('click',()=>{
       credentials:'same-origin',
 
       headers:{
-       Authorization:'Bearer '+token,
+       ...authHeaders(access),
        Accept:'application/json',
        'Content-Type':'application/json'
       },
@@ -1249,6 +1253,7 @@ get('commercial-workflow').addEventListener('click',()=>{
   );
 
   approvalToken.maxLength=64;
+  approvalToken.closest('label').hidden=token===ownerSession;
 
   const approvalConfirmed=approvalInput(
    language(
@@ -1289,7 +1294,7 @@ get('commercial-workflow').addEventListener('click',()=>{
 
    if(approvalBusy)return;
 
-   const token=approvalToken.value.trim();
+   const access = token === ownerSession ? ownerSession : approvalToken.value.trim();
    const run=runInput.value.trim();
    const evidence=evidenceInput.value.trim();
    const id=jobInput.value.trim();
@@ -1308,7 +1313,7 @@ get('commercial-workflow').addEventListener('click',()=>{
    const specialist=action==='accept';
 
    if(
-    !/^[a-f0-9]{64}$/.test(token) ||
+    access !== ownerSession && !/^[a-f0-9]{64}$/.test(access) ||
     !confirmed ||
     (specialist
      ?!validUUID(id)
@@ -1316,8 +1321,8 @@ get('commercial-workflow').addEventListener('click',()=>{
    ){
 
     approvalResult.textContent=language(
-     'Valid identifiers, operator code and confirmation required.',
-     'Geldige identifiseerders, operateurskode en bevestiging vereis.'
+     'Valid identifiers, owner access and confirmation are required.',
+     'Geldige identifiseerders, eienaartoegang en bevestiging word vereis.'
     );
 
     return;
@@ -1370,7 +1375,7 @@ get('commercial-workflow').addEventListener('click',()=>{
       credentials:'same-origin',
 
       headers:{
-       Authorization:'Bearer '+token,
+       ...authHeaders(access),
        Accept:'application/json',
        'Content-Type':'application/json'
       },
@@ -1549,7 +1554,7 @@ get('commercial-workflow').addEventListener('click',()=>{
     if(submissionBusy)return;
 
     const run=runInput.value.trim();
-    const token=approvalToken.value.trim();
+    const access = token === ownerSession ? ownerSession : approvalToken.value.trim();
     const notes=evidenceNotes.value.trim();
     const source=evidenceSource.value.trim();
     const specialist=specialistSelect.value;
@@ -1563,7 +1568,7 @@ get('commercial-workflow').addEventListener('click',()=>{
 
     if(
      !validUUID(run) ||
-     !/^[a-f0-9]{64}$/.test(token) ||
+     access !== ownerSession && !/^[a-f0-9]{64}$/.test(access) ||
      !specialists.includes(specialist) ||
      !notes ||
      notes.length>400 ||
@@ -1571,8 +1576,8 @@ get('commercial-workflow').addEventListener('click',()=>{
     ){
 
      submissionStatus.textContent=language(
-      'Select workflow, enter evidence and operator code, then confirm.',
-      'Kies werkvloei, voer bewyse en operateurskode in en bevestig.'
+      'Select a workflow, enter evidence and confirm with owner access.',
+      'Kies ’n werkvloei, voer bewyse in en bevestig met eienaartoegang.'
      );
 
      return;
@@ -1620,7 +1625,7 @@ get('commercial-workflow').addEventListener('click',()=>{
        credentials:'same-origin',
 
        headers:{
-        Authorization:'Bearer '+token,
+        ...authHeaders(access),
         Accept:'application/json',
         'Content-Type':'application/json'
        },
@@ -1674,8 +1679,8 @@ get('commercial-workflow').addEventListener('click',()=>{
 
   submission.append(
    element('p',language(
-    'Use the workflow, operator code and confirmation fields above. Submission does not approve evidence.',
-    'Gebruik die werkvloei, operateurskode en bevestiging hierbo. Indiening keur nie bewyse goed nie.'
+    'Select the workflow and confirm the action above. Submission does not approve evidence.',
+    'Kies die werkvloei en bevestig die aksie hierbo. Indiening keur nie bewyse goed nie.'
    )),
    specialistSelect,
    evidenceNotes,
@@ -1701,6 +1706,7 @@ get('commercial-workflow').addEventListener('click',()=>{
   directoryToken.type='password';
   directoryToken.autocomplete='off';
   directoryToken.maxLength=64;
+  directoryToken.hidden=token===ownerSession;
 
   directoryToken.placeholder=language(
    'Operator access code',
@@ -1741,12 +1747,12 @@ get('commercial-workflow').addEventListener('click',()=>{
 
     if(directoryBusy)return;
 
-    const token=directoryToken.value.trim();
+    const access = token === ownerSession ? ownerSession : directoryToken.value.trim();
 
     directoryToken.value='';
     directory.replaceChildren();
 
-    if(!/^[a-f0-9]{64}$/.test(token)){
+    if(access !== ownerSession && !/^[a-f0-9]{64}$/.test(access)){
 
      directoryStatus.textContent=language(
       'Invalid operator code.',
@@ -1773,7 +1779,7 @@ get('commercial-workflow').addEventListener('click',()=>{
        credentials:'same-origin',
 
        headers:{
-        Authorization:'Bearer '+token,
+        ...authHeaders(access),
         Accept:'application/json'
        }
 
@@ -1922,11 +1928,11 @@ get('commercial-workflow').addEventListener('click',()=>{
 
    event.preventDefault();
 
-   const token=input.value.trim();
+   const access = token === ownerSession ? ownerSession : input.value.trim();
 
    clear();
 
-   if(!/^[a-f0-9]{64}$/.test(token)){
+   if(access !== ownerSession && !/^[a-f0-9]{64}$/.test(access)){
 
     status.textContent=language(
      'Invalid operator code.',
@@ -1957,7 +1963,7 @@ get('commercial-workflow').addEventListener('click',()=>{
       redirect:'error',
       signal:controller.signal,
       headers:{
-       Authorization:'Bearer '+token,
+       ...authHeaders(access),
        Accept:'application/json'
       }
      }
@@ -2019,3 +2025,15 @@ get('commercial-workflow').addEventListener('click',()=>{
  );
 
 })();
+
+void setupOwnerLogin({
+  async signedIn() {
+    signOut();
+    token = ownerSession;
+    await load(token, sequence);
+  },
+  signedOut() {
+    signOut();
+    document.dispatchEvent(new Event('owner:signed-out'));
+  },
+});

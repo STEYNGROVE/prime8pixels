@@ -1,21 +1,16 @@
-import { digest,json,readJson,takeQuota } from '../lib/http.mjs';
+import { authenticateOperator } from '../lib/owner-access.mjs';
+import { json,readJson,takeQuota } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
 import { specialists,robotOwnUrl,certificationActive } from '../lib/specialist-catalog.mjs';
 import { runSpecialist } from '../lib/specialist-worker.mjs';
 
 const enabled = env => env.SPECIALISTS_ENABLED==='true' && env.STUDIO_DB && env.QUOTA_SECRET;
-async function operator(request,db,now) {
-  const token=request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256=? AND role='operator' AND expires_at>?")
-    .bind(await digest(token),now).first();
-}
 const uid=/^[0-9a-f-]{36}$/;
 export async function onRequestGet({request,env}) {
   if (!enabled(env)) return json({error:'unavailable'},503);
   try {
     const db=env.STUDIO_DB;
-    const actor=await operator(request,db,Math.floor(Date.now()/1000));
+    const actor=await authenticateOperator(request, env, Math.floor(Date.now()/1000));
     if (!actor) return json({error:'operator required'},401);
     const [jobs,events]=await db.batch([
       db.prepare(`SELECT id,workflow_id,specialist,module,state,language,source,result,failure,created_at,updated_at
@@ -34,7 +29,7 @@ export async function onRequestPost({request,env}) {
   const db=env.STUDIO_DB;
   const now=Math.floor(Date.now()/1000);
   try {
-    const actor=await operator(request,db,now);
+    const actor=await authenticateOperator(request, env, now);
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
     if (data.action==='run') {
