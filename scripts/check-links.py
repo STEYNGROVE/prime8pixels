@@ -11,7 +11,7 @@ expected = {
     "prime8pixels-share.jpg", "mascot.webp", "404.html", "_headers", "favicon.ico",
     "modules.html", "demos.html", "demos.mjs", "demos-page.js", "factory.html", "factory.js", "factory-model.mjs", "command.html", "command.js", "website-vault.js", "business-fact-editor.js", "service-admin.js", "website-package.css", "regions.html",
     "launch.css", "pwa.js", "sw.js", "manifest.webmanifest", "app-icon-192.png", "app-icon-512.png",
-    "robots.txt", "sitemap.xml", "_routes.json",
+    "robots.txt", "sitemap.xml", "_routes.json", "owner-browser.js", "owner-login.js", "webauthn.js",
 }
 assert {path.name for path in output.iterdir()} == expected | {"af"}
 

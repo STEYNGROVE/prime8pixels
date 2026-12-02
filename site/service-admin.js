@@ -1,3 +1,4 @@
+import { authHeaders } from '/owner-browser.js';
 export function setupServiceAdmin(getToken,t,money) {
  const get=id=>document.getElementById('service-'+id);
  const records=get('record'),schedules=get('schedule'),periods=get('period');
@@ -47,7 +48,7 @@ export function setupServiceAdmin(getToken,t,money) {
  async function request(token,body) {
   const response=await fetch('/api/service-renewals',{
    method:body?'POST':'GET',cache:'no-store',
-   headers:{Authorization:'Bearer '+token,...(body&&{'Content-Type':'application/json'})},
+   headers:{...authHeaders(token),...(body&&{'Content-Type':'application/json'})},
    body:body&&JSON.stringify(body)
   });
   if (!response.ok) throw Error(String(response.status));

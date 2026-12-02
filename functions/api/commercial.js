@@ -1,17 +1,13 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
-import { digest,json,readJson,takeQuota } from '../lib/http.mjs';
+import { json,readJson,takeQuota } from '../lib/http.mjs';
 import { onRequestPost as auditRequest,publicUrl } from './audit.js';
 import { importOpportunities,prepareFollowUps } from '../lib/commercial.mjs';
 import { prepareStep } from '../lib/delivery.mjs';
+import { outreachEligibility } from '../lib/commercial-policy.mjs';
 
 const enabled=env=>env.COMMERCIAL_ENABLED==='true'&&env.STUDIO_DB&&env.QUOTA_SECRET;
 const uid=/^[0-9a-f-]{36}$/;
-async function operator(request,db,now) {
-  const token=request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare("SELECT tenant_id FROM credentials WHERE token_sha256=? AND role='operator' AND expires_at>?")
-    .bind(await digest(token),now).first();
-}
 const approvedOutreach=action=>['draft','accept-draft'].includes(action);
 
 export async function onRequestGet({request,env}) {
@@ -19,10 +15,10 @@ export async function onRequestGet({request,env}) {
   const db=env.STUDIO_DB;
   const now=Math.floor(Date.now()/1000);
   try {
-    const actor=await operator(request,db,now);
+    const actor=await authenticateOperator(request, env, now);
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
-    const [counters,leads,revenue,events]=await db.batch([
+    const [counters,leads,revenue,events,policy,audit]=await db.batch([
       db.prepare(`SELECT COUNT(c.id) discovered,
         COUNT(CASE WHEN c.workflow_id IS NOT NULL THEN 1 END) verified,
         COUNT(CASE WHEN w.stage IN ('designed','quoted','approved','onboarded','delivery-ready') THEN 1 END) demonstrations,
@@ -43,9 +39,19 @@ export async function onRequestGet({request,env}) {
        +(SELECT COALESCE(SUM(monthly_cents),0) FROM service_schedules WHERE tenant_id=? AND state='active') AS cents`).bind(tenant,tenant),
       db.prepare(`SELECT e.action,COUNT(*) count FROM commercial_events e JOIN commercial_candidates c ON c.id=e.candidate_id
         WHERE c.tenant_id=? AND e.occurred_at>=? GROUP BY e.action`).bind(tenant,Math.floor(now/86400)*86400),
+      db.prepare(`SELECT version,vat_status,vat_reserve_bps,labour_rate_zar_per_hour,payment_provider_policy,
+        outreach_authorized,market_scope,minimum_net_margin_bps,minimum_operating_reserve_usd_cents,
+        independent_settlement_verification,actual_cost_reconciliation,updated_at,owner_reference
+        FROM commercial_owner_policy WHERE id=1`).bind(),
+      db.prepare(`SELECT event,COUNT(*) count FROM commercial_policy_audit GROUP BY event`).bind(),
     ]);
+    if (actor.ownerGeneration !== undefined) {
+      await db.prepare(`UPDATE owner_auth SET commercial_verified_at=?
+        WHERE id=1 AND generation=? AND commercial_verified_at IS NULL`).bind(now, actor.ownerGeneration).run();
+    }
     return json({ metrics:counters.results[0], candidates:leads.results, recurringCents:revenue.results[0].cents,
-      daily:events.results, utcDate:new Date(now*1000).toISOString().slice(0,10), outboundEnabled:false });
+      daily:events.results, commercialPolicy:policy.results[0] ?? null, policyAudit: audit.results,
+      utcDate:new Date(now*1000).toISOString().slice(0,10), outboundEnabled:false });
   } catch { return json({error:'unavailable'},503); }
 }
 
@@ -87,11 +93,11 @@ async function verifiedCandidate(db,tenant,row,data,now) {
 export async function onRequestPost({request,env}) {
   if (!enabled(env)) return json({error:'unavailable'},503);
   const data=await readJson(request,4600);
-  if (!['import','verify','audit','draft','accept-draft','follow-ups'].includes(data?.action)) return json({error:'invalid action'},400);
+  if (!['import','verify','audit','draft','accept-draft','follow-ups','outreach-eligibility'].includes(data?.action)) return json({error:'invalid action'},400);
   const db=env.STUDIO_DB;
   const now=Math.floor(Date.now()/1000);
   try {
-    const actor=await operator(request,db,now);
+    const actor=await authenticateOperator(request, env, now);
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
     if (data.action==='import' || data.action==='follow-ups') {
@@ -102,6 +108,21 @@ export async function onRequestPost({request,env}) {
     const row=await db.prepare('SELECT * FROM commercial_candidates WHERE id=? AND tenant_id=?').bind(data.id,tenant).first();
     if (!row) return json({error:'candidate unavailable'},404);
     if (data.action==='verify') return verifiedCandidate(db,tenant,row,data,now);
+    if (data.action==='outreach-eligibility') {
+      const eligible=outreachEligibility({recipientVerified:data.recipientVerified===true,
+        lawfulBasisVerified:data.lawfulBasisVerified===true,consentVerified:data.consentVerified===true,
+        channelPermitted:data.channelPermitted===true,suppressed:data.suppressed});
+      if (!row.workflow_id || !eligible || typeof data.recipientRef!=='string' || !/^[a-f0-9]{64}$/.test(data.recipientRef)) {
+        return json({error:'verified recipient, lawful basis, consent, permitted channel and an unsuppressed contact are required',eligible:false},403);
+      }
+      await db.prepare(`INSERT INTO commercial_policy_audit
+        (id,policy_version,event,actor,subject_ref,details,occurred_at)
+        VALUES (?,1,'outreach-eligibility-reviewed',?,?,?,?)`)
+        .bind(crypto.randomUUID(),actor.role,row.id,JSON.stringify({recipientRef:data.recipientRef,
+          recipientVerified:true,lawfulBasisVerified:true,consentVerified:true,channelPermitted:true,suppressed:false,
+          delivery:'not-sent'}),now).run();
+      return json({eligible:true,delivery:'not-sent',reason:'no outbound delivery provider is enabled in this workflow'});
+    }
     if (!row.workflow_id || data.confirmed!==true) return json({error:'verify the candidate and confirm the action'},403);
     if (data.action==='audit') {
       const url=publicUrl(data.url);

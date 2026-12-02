@@ -154,7 +154,7 @@
 <div class="tools"><button type="submit" data-af="Berei konsep en konsepboodskap voor">Prepare concept and outreach draft</button><button id="prospect-save" type="button" hidden data-af="Stoor in CRM">Save in CRM</button><button id="prospect-list" type="button" hidden data-af="Wys CRM-inskrywings">View saved prospects</button></div>
 </form>
 <label id="prospect-auth" hidden><span data-af="Operateur se toegangskode">Operator access code</span><input id="prospect-token" type="password" maxlength="64" autocomplete="off"></label>
-<p><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a></p><p id="prospect-status" role="status"></p>
+<p><a href="mailto:prim8pixels777@gmail.com">prim8pixels777@gmail.com</a></p><a id="prospect-owner-link" href="/command" hidden data-af="Meld as eienaar aan vir CRM-toegang">Sign in as owner for CRM access</a><p id="prospect-status" role="status"></p>
 <output id="improvement-report" aria-live="polite"></output>
 <div class="tools" id="report-tools" hidden><button id="download-report" type="button" data-af="Laai verbeteringsverslag af">Download improvement report</button>
 <button id="report-quote" type="button" data-af="Maak pasgemaakte kwotasie oop">Open tailored quote</button></div><ul id="prospect-records" aria-live="polite"></ul>
@@ -172,6 +172,7 @@
 </form>
 <details id="marketing-ops" hidden>
 <summary data-af="Bemarkingsprivaatheid vir operateurs">Marketing privacy for operators</summary>
+<a id="marketing-owner-link" href="/command" hidden data-af="Meld as eienaar aan vir bemarkingstoegang">Sign in as owner for marketing access</a>
 <form id="marketing-admin">
 <label><span data-af="Operateur se toegangskode">Operator access code</span><input id="marketing-admin-token" type="password" pattern="[0-9a-f]{64}" autocomplete="off" required></label>
 <label><span data-af="Aksie">Action</span><select id="marketing-admin-action"><option value="consent" data-af="Teken geverifieerde toestemming aan">Record verified consent</option><option value="approve" data-af="Keur konsep goed vir interne gebruik">Approve draft for internal use</option><option value="operator-withdraw" data-af="Trek toestemming in">Withdraw consent</option><option value="operator-delete" data-af="Verwyder bemarkingsrekord">Delete marketing record</option><option value="audit" data-af="Lees ouditgeskiedenis">Read audit history</option></select></label>

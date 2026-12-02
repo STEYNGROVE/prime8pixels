@@ -1,8 +1,9 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import { prepareCertificationTask } from '../lib/orchestration-certification.mjs';
 import { certificationActive } from '../lib/specialist-catalog.mjs';
 import { renewApproval } from '../lib/orchestration-renewal.mjs';
 import {
-  digest,json,readJson,takeQuota
+  json,readJson,takeQuota
 } from '../lib/http.mjs';
 
 import {
@@ -24,24 +25,6 @@ const uid = value =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
     .test(value);
 
-async function operator(request,db,now) {
-  const token = request.headers
-    .get('Authorization')
-    ?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-
-  if (!token) return null;
-
-  return db.prepare(`
-    SELECT tenant_id
-    FROM credentials
-    WHERE token_sha256=?
-      AND role='operator'
-      AND expires_at>?
-  `).bind(
-    await digest(token),now
-  ).first();
-}
-
 export async function onRequestGet({
   request,env
 }) {
@@ -53,9 +36,7 @@ export async function onRequestGet({
     const db = env.STUDIO_DB;
     const now = Math.floor(Date.now()/1000);
 
-    const actor = await operator(
-      request,db,now
-    );
+    const actor = await authenticateOperator(request, env, now);
 
     if (!actor) {
       return json({
@@ -137,9 +118,7 @@ export async function onRequestPost({
     const db = env.STUDIO_DB;
     const now = Math.floor(Date.now()/1000);
 
-    const actor = await operator(
-      request,db,now
-    );
+    const actor = await authenticateOperator(request, env, now);
 
     if (!actor) {
       return json({

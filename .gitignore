@@ -3,3 +3,5 @@
 /cloudflare-dist/
 
 /.qa-secrets/
+
+/node_modules/

@@ -9,8 +9,32 @@
 <header><a class="logo" href="/" data-local="/">prime<span>8</span>pixels</a><nav aria-label="Main navigation"><a href="/studio" data-local="/studio" data-af="Ateljee">Studio</a><a href="/factory" data-local="/factory" data-af="Webwerfbouer">Factory</a><a href="mailto:prim8pixels777@gmail.com" data-af="Ondersteuning">Support</a></nav><a class="btn small" href="/af/command" data-switch lang="af">Afrikaans</a></header>
 <main class="launch" id="main" tabindex="-1">
 <section class="launch-intro"><p class="eyebrow">INFINITY X</p><h1 data-af="Privaat werkruimte">Private workspace</h1>
-<p data-af="Gebruik jou private toegangskode. Kliënte sien slegs die inskrywings wat met hul eie rekening gedeel is.">Use your private access code. Customers see only records shared with their own account.</p></section>
+<p data-af="Kliënte kan hul private toegangskode gebruik om gedeelde inskrywings te sien.">Customers can use their private access code to view records shared with their account.</p></section>
 <section class="launch-panel">
+<div id="owner-login" hidden>
+<h2 data-af="Eienaar-aanmelding">Owner sign-in</h2>
+<a id="owner-sign-in-link" class="btn small" href="/command" hidden data-af="Meld deur Cloudflare Access aan">Continue through Cloudflare Access</a>
+<form id="owner-pin-form" hidden>
+<label><span data-af="Vier-syfer-PIN">Four-digit PIN</span><input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label>
+<button type="submit" class="btn small" data-af="Meld aan">Sign in</button>
+</form>
+<button id="owner-passkey" type="button" hidden data-af="Gebruik ’n wagsleutel">Use a passkey</button>
+<details id="owner-reset" hidden>
+<summary data-af="Stel die PIN op of terug">Set up or reset PIN</summary>
+<p id="owner-recovery-help" data-af="Gebruik ’n eenmalige herstelkode wat privaat deur jou Cloudflare-administrateur uitgereik is.">Use a one-time recovery code issued privately by your Cloudflare administrator.</p>
+<form id="owner-reset-form">
+<label id="owner-recovery-label"><span data-af="Eenmalige herstelkode">One-time recovery code</span><input id="owner-recovery" type="password" autocomplete="off" maxlength="64" pattern="[0-9a-f]{64}" required></label>
+<label><span data-af="Nuwe vier-syfer-PIN">New four-digit PIN</span><input id="owner-new-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+<label><span data-af="Bevestig PIN">Confirm PIN</span><input id="owner-confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+<button type="submit" class="btn small" data-af="Stoor PIN">Save PIN</button>
+</form>
+</details>
+<div id="owner-session" hidden>
+<button id="owner-add-passkey" type="button" hidden data-af="Voeg ’n wagsleutel by">Add a passkey</button>
+<button id="owner-logout" type="button" data-af="Meld af">Sign out</button>
+</div>
+<output id="owner-status" aria-live="polite"></output>
+</div>
 <form id="workspace-auth">
 <label><span data-af="Privaat toegangskode">Private access code</span><input id="workspace-token" type="password" pattern="[0-9a-f]{64}" autocomplete="off" required></label>
 <div class="launch-actions"><button type="submit" class="btn small" data-af="Maak werkruimte oop">Open workspace</button><button id="workspace-logout" type="button" hidden data-af="Meld af">Sign out</button></div>
@@ -152,6 +176,13 @@
 <label class="launch-actions"><input name="extras" value="shop" type="checkbox"><span data-af="Aanlynwinkel">Online store</span></label>
 <label class="launch-actions"><input name="extras" value="copy" type="checkbox"><span data-af="Kopieskryfwerk">Copywriting</span></label>
 <label class="launch-actions"><input name="extras" value="brand" type="checkbox"><span data-af="Handelsmerkbeginpakket">Brand starter kit</span></label>
+<p>Required conservative cost worksheet. Labour is calculated at R150/hour; the tax provision is reserved internally and does not state VAT registration.</p>
+<label><span>Estimated labour hours</span><input name="labourHours" type="number" min="0" max="1000" step="0.25" required></label>
+<label><span>Eligible provider fee (basis points)</span><input name="paymentFeeBps" type="number" min="0" max="3000" step="1" required></label>
+<label><span>Hosting estimate (ZAR)</span><input name="hostingZar" type="number" min="0" step="0.01" required></label>
+<label><span>Compute estimate (ZAR)</span><input name="computeZar" type="number" min="0" step="0.01" required></label>
+<label><span>Overhead estimate (ZAR)</span><input name="overheadZar" type="number" min="0" step="0.01" required></label>
+<label><span>Contingency (ZAR)</span><input name="contingencyZar" type="number" min="0" step="0.01" required></label>
 </div>
 <label class="launch-actions"><input name="confirm" type="checkbox" required><span data-af="Ek bevestig dié stap en bewyse">I confirm this step and its evidence</span></label>
 <button type="submit" class="btn small" data-af="Teken stap aan">Record step</button>
@@ -161,8 +192,9 @@
 </section>
 <section class="launch-panel" id="commercial" hidden>
 <h2 data-af="Daaglikse handelswerkvloei">Daily commercial dashboard</h2>
-<p data-af="Broninskrywings wag op menslike verifikasie. Uitgaande kontak, publikasie en betalings verg afsonderlike magtiging.">New source listings await human verification. Outreach, publication and payment require separate authorization.</p>
+<p data-af="Broninskrywings wag op verifikasie. Teikengerigte kontak volg die staande eienaarsbeleid en vereis ’n geverifieerde ontvanger, toepaslike regsgrondslag en toestemming, ’n toegelate kanaal en geen onderdrukking nie. Publikasie en betalings bly afsonderlik beheer.">Source listings await verification. Targeted outreach follows the standing owner policy and requires a verified recipient, lawful basis and consent, a permitted channel, and no suppression. Publication and payment remain separately controlled.</p>
 <pre id="commercial-metrics"></pre>
+<pre id="commercial-policy" aria-live="polite"></pre>
 <div class="launch-actions"><button id="commercial-import" type="button" data-af="Voer geldige broninskrywings in">Import current listings</button><button id="commercial-follow" type="button" data-af="Maak interne opvolgtake">Prepare internal follow-ups</button><button id="commercial-refresh" type="button" data-af="Herlaai">Refresh</button></div>
 <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL</p>
 <label><span data-af="Kies ’n geleentheid">Select an opportunity</span><select id="commercial-candidates"></select></label>

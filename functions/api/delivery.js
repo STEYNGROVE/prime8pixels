@@ -1,16 +1,12 @@
+import { authenticate } from '../lib/owner-access.mjs';
 import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
-import { digest, json, readJson } from '../lib/http.mjs';
+import { json, readJson } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
 import { prepareStep } from '../lib/delivery.mjs';
+import { assessCommercialQuote } from '../lib/commercial-policy.mjs';
 
 const active = env => Boolean(env.DELIVERY_ENABLED === 'true' && env.STUDIO_DB);
 const uuid = /^[0-9a-f-]{36}$/;
-async function identity(request, db, now) {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  if (!token) return null;
-  return db.prepare('SELECT tenant_id,role FROM credentials WHERE token_sha256=? AND expires_at>?')
-    .bind(await digest(token), now).first();
-}
 
 export function onRequestGet({ request, env }) {
   return list(request, env);
@@ -21,7 +17,7 @@ async function list(request, env) {
   const db = env.STUDIO_DB;
   const now = Math.floor(Date.now()/1000);
   try {
-    const actor = await identity(request, db, now);
+    const actor = await authenticate(request, env, now);
     if (!actor) return json({ error: 'authentication required' }, 401);
     if (actor.role === 'customer') {
       const { results } = await db.prepare(`SELECT id,title,stage,version,quote FROM delivery_workflows
@@ -61,7 +57,7 @@ export async function onRequestPost({ request, env }) {
   const db = env.STUDIO_DB;
   const now = Math.floor(Date.now()/1000);
   try {
-    const actor = await identity(request, db, now);
+    const actor = await authenticate(request, env, now);
     if (!actor) return json({ error: 'authentication required' }, 401);
     const tenant = actor.tenant_id;
     if (data.action === 'create') {
@@ -85,6 +81,11 @@ export async function onRequestPost({ request, env }) {
       .bind(data.id,tenant).first();
     if (!row || (actor.role === 'customer' && !row.visible)) return json({ error: 'workflow unavailable' },404);
     if (row.version !== data.version) return json({ error: 'stale workflow' },409);
+    if (row.stage === 'quoted' && actor.role === 'customer') {
+      let existingQuote;
+      try { existingQuote=JSON.parse(row.quote || 'null'); } catch {}
+      if (!existingQuote?.commercialCosts?.eligible) return json({error:'quote cost review required'},409);
+    }
     let designArtifact=null;
     if (data.artifactId) {
       if (row.stage!=='qualified' || actor.role!=='operator' || typeof data.artifactId!=='string' || !uuid.test(data.artifactId)) {
@@ -103,6 +104,20 @@ export async function onRequestPost({ request, env }) {
     }
     const next = prepareStep(row,data,actor.role,now);
     if (!next) return json({ error: 'stage requires valid evidence or an authorized reviewer' },403);
+    let costReview = null;
+    if (next.stage === 'quoted') {
+      let baseQuote;
+      try { baseQuote=JSON.parse(next.quote); } catch {}
+      costReview=assessCommercialQuote(baseQuote,data.commercialCosts);
+      if (!costReview?.eligible) {
+        await db.prepare(`INSERT INTO commercial_policy_audit
+          (id,policy_version,event,actor,subject_ref,details,occurred_at)
+          VALUES (?,1,'quote-cost-reviewed',?,?,?,?)`).bind(crypto.randomUUID(),actor.role,row.id,
+          JSON.stringify(costReview ?? {eligible:false,reason:'incomplete-cost-worksheet'}),now).run();
+        return json({error:'quote does not meet the conservative margin floor',costReview},422);
+      }
+      next.quote=JSON.stringify({...baseQuote,commercialCosts:costReview});
+    }
     if (designArtifact) next.evidence=JSON.stringify({...JSON.parse(next.evidence),artifactId:designArtifact.id});
     let quoteFacts = null;
     if (next.stage === 'quoted') {
@@ -130,6 +145,10 @@ export async function onRequestPost({ request, env }) {
           next.visible??null,now,final?null:now+86400*3,row.id,tenant,row.version,quoteFacts?.id ?? null,quoteFacts?.id ?? null,designArtifact?.id ?? null,designArtifact?.id ?? null),
       db.prepare(`INSERT INTO delivery_events SELECT ?,?,?,?,?,?,? WHERE changes()=1`)
         .bind(eventId,row.id,version,next.task,actor.role,next.evidence,now),
+      ...(costReview ? [db.prepare(`INSERT INTO commercial_policy_audit
+        (id,policy_version,event,actor,subject_ref,details,occurred_at)
+        SELECT ?,1,'quote-cost-reviewed',?,?,?,? WHERE EXISTS (SELECT 1 FROM delivery_events WHERE id=?)`)
+        .bind(crypto.randomUUID(),actor.role,row.id,JSON.stringify(costReview),now,eventId)] : []),
       db.prepare(`INSERT INTO workspace_records (id,tenant_id,kind,title,state,description,customer_visible,updated_at)
         SELECT ?,tenant_id,'milestone',title,'open','Delivery preparation approved. Publishing requires separate authorization.',1,?
         FROM delivery_workflows WHERE changes()=1 AND id=? AND tenant_id=? AND stage='delivery-ready' AND version=?`)

@@ -1,3 +1,4 @@
+import { authenticateOperator } from '../lib/owner-access.mjs';
 import { listBusinessFacts, readBusinessFacts, saveBusinessFacts, reviewBusinessFacts } from '../lib/business-facts.mjs';
 import { generateWebsitePackage, checkWebsitePackage, previewWebsitePage } from '../lib/website-package.mjs';
 import { assessWebsiteArtifact } from '../lib/website-artifact-quality.mjs';
@@ -17,16 +18,10 @@ const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 async function handle({request,env}, operation) {
  const db = env.STUDIO_DB;
  if (env.INFINITY_ENABLED !== 'true' || !db) return json({error:'unavailable'},503);
- const token = request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
- if (!token) return json({error:'operator required'},401);
  try {
-  const tokenHash = await digest(token);
-  const record = await db.prepare(`
-   SELECT tenant_id FROM credentials
-   WHERE token_sha256=? AND role='operator' AND expires_at>unixepoch()
-  `).bind(tokenHash).first();
+  const record = await authenticateOperator(request, env);
   if (!record) return json({error:'operator required'},401);
-  return await operation(db,record.tenant_id,tokenHash);
+  return await operation(db,record.tenant_id,record.tokenHash);
  } catch (error) {
   if (error.message==='invalid-facts') return json({error:'invalid business facts'},400);
   if (['run-not-found'].includes(error.message)) return json({error:'record not found'},404);

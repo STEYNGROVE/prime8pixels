@@ -9,6 +9,13 @@ cp site/index.html site/i18n.js site/style.css site/app.js site/pricing.mjs site
   site/pwa.js site/sw.js site/manifest.webmanifest site/app-icon-192.png site/app-icon-512.png \
   cloudflare/_headers cloudflare/_routes.json cloudflare/404.html cloudflare/favicon.ico "$output/"
 node --input-type=module -e 'import {packageStyles} from "./functions/lib/website-package.mjs"; process.stdout.write(packageStyles)' > "$output/website-package.css"
+{
+  printf '/*\n'
+  cat node_modules/@simplewebauthn/browser/LICENSE.md
+  printf '\n*/\n'
+  cat node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js
+} > "$output/webauthn.js"
+cp site/owner-browser.js site/owner-login.js "$output/"
 python3 scripts/localize.py "$output"
 python3 scripts/check-links.py "$output"
 node --check "$output/app.js"

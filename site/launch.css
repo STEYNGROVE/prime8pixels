@@ -1,3 +1,4 @@
+.launch [hidden] { display: none !important; }
 .launch { max-width: 1420px; margin: auto; padding: clamp(16px,5vw,72px); }
 .launch section.launch-intro, .launch section.launch-panel { padding: clamp(18px,3vw,38px); }
 .launch-intro { border-left: 4px solid var(--pink); background: linear-gradient(120deg,#2b1244,#151020); }
