@@ -30,6 +30,10 @@ export async function onRequestGet({
   }
 
   const tenant=credential.tenant_id;
+  const commercialPolicy=await db.prepare(`SELECT version,vat_status,vat_reserve_bps,labour_rate_zar_per_hour,
+   payment_provider_policy,outreach_authorized,market_scope,minimum_net_margin_bps,
+   minimum_operating_reserve_usd_cents,independent_settlement_verification,actual_cost_reconciliation
+   FROM commercial_owner_policy WHERE id=1`).bind().first();
 
   const grouped=async(query)=>
    (await db.prepare(query)
@@ -119,6 +123,8 @@ export async function onRequestGet({
    observedAt:new Date(
     now*1000
    ).toISOString(),
+
+   commercialPolicy:commercialPolicy??null,
 
    opportunities,
    research,

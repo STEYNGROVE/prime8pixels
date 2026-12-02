@@ -272,6 +272,9 @@ assert.equal(
  report.version,
  'infinity-x-v2'
 );
+assert.equal(report.commercialPolicy?.labour_rate_zar_per_hour,150);
+assert.equal(report.commercialPolicy?.minimum_net_margin_bps,3000);
+assert.equal(report.commercialPolicy?.payment_provider_policy,'ALL_ELIGIBLE_EXISTING_PROVIDERS');
 
 for(const field of [
  'opportunities',
