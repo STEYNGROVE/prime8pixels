@@ -14,6 +14,21 @@ export const OWNER_COMMERCIAL_POLICY = Object.freeze({
 
 const nonNegativeCents = value => Number.isSafeInteger(value) && value >= 0;
 
+export async function loadCommercialPolicy(db) {
+  const row=await db.prepare(`SELECT version,vat_status,vat_reserve_bps,labour_rate_zar_per_hour,
+    payment_provider_policy,outreach_authorized,market_scope,minimum_net_margin_bps,
+    minimum_operating_reserve_usd_cents,independent_settlement_verification,actual_cost_reconciliation
+    FROM commercial_owner_policy WHERE id=1`).bind().first();
+  if (!row || row.version!==OWNER_COMMERCIAL_POLICY.version || row.vat_status!==OWNER_COMMERCIAL_POLICY.vatStatus ||
+      row.vat_reserve_bps!==OWNER_COMMERCIAL_POLICY.vatReserveBps ||
+      row.labour_rate_zar_per_hour!==OWNER_COMMERCIAL_POLICY.labourRateZarPerHour ||
+      row.payment_provider_policy!==OWNER_COMMERCIAL_POLICY.paymentProviderPolicy || row.outreach_authorized!==1 ||
+      row.market_scope!==OWNER_COMMERCIAL_POLICY.marketScope || row.minimum_net_margin_bps!==OWNER_COMMERCIAL_POLICY.minimumNetMarginBps ||
+      row.minimum_operating_reserve_usd_cents!==OWNER_COMMERCIAL_POLICY.minimumOperatingReserveUsdCents ||
+      row.independent_settlement_verification!==1 || row.actual_cost_reconciliation!==1) return null;
+  return OWNER_COMMERCIAL_POLICY;
+}
+
 // Costs are provided as conservative estimates in ZAR cents. Fees are bps of
 // the setup price. VAT reserve is a tax provision only; it makes no VAT status claim.
 export function assessCommercialQuote(quote, input, policy = OWNER_COMMERCIAL_POLICY) {
@@ -41,7 +56,7 @@ export function assessCommercialQuote(quote, input, policy = OWNER_COMMERCIAL_PO
   };
 }
 
-export function outreachEligibility({ recipientVerified, lawfulBasisVerified, consentVerified, channelPermitted, suppressed }) {
-  return Boolean(OWNER_COMMERCIAL_POLICY.lawfulTargetedOutreachAuthorized && recipientVerified === true &&
+export function outreachEligibility({ recipientVerified, lawfulBasisVerified, consentVerified, channelPermitted, suppressed }, policy = OWNER_COMMERCIAL_POLICY) {
+  return Boolean(policy?.lawfulTargetedOutreachAuthorized && recipientVerified === true &&
     lawfulBasisVerified === true && consentVerified === true && channelPermitted === true && suppressed === false);
 }

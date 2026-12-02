@@ -4,7 +4,7 @@ import { json,readJson,takeQuota } from '../lib/http.mjs';
 import { onRequestPost as auditRequest,publicUrl } from './audit.js';
 import { importOpportunities,prepareFollowUps } from '../lib/commercial.mjs';
 import { prepareStep } from '../lib/delivery.mjs';
-import { outreachEligibility } from '../lib/commercial-policy.mjs';
+import { loadCommercialPolicy, outreachEligibility } from '../lib/commercial-policy.mjs';
 
 const enabled=env=>env.COMMERCIAL_ENABLED==='true'&&env.STUDIO_DB&&env.QUOTA_SECRET;
 const uid=/^[0-9a-f-]{36}$/;
@@ -18,7 +18,7 @@ export async function onRequestGet({request,env}) {
     const actor=await authenticateOperator(request, env, now);
     if (!actor) return json({error:'operator required'},401);
     const tenant=actor.tenant_id;
-    const [counters,leads,revenue,events,policy,audit]=await db.batch([
+    const [counters,leads,revenue,events,policy]=await db.batch([
       db.prepare(`SELECT COUNT(c.id) discovered,
         COUNT(CASE WHEN c.workflow_id IS NOT NULL THEN 1 END) verified,
         COUNT(CASE WHEN w.stage IN ('designed','quoted','approved','onboarded','delivery-ready') THEN 1 END) demonstrations,
@@ -43,14 +43,13 @@ export async function onRequestGet({request,env}) {
         outreach_authorized,market_scope,minimum_net_margin_bps,minimum_operating_reserve_usd_cents,
         independent_settlement_verification,actual_cost_reconciliation,updated_at,owner_reference
         FROM commercial_owner_policy WHERE id=1`).bind(),
-      db.prepare(`SELECT event,COUNT(*) count FROM commercial_policy_audit GROUP BY event`).bind(),
     ]);
     if (actor.ownerGeneration !== undefined) {
       await db.prepare(`UPDATE owner_auth SET commercial_verified_at=?
         WHERE id=1 AND generation=? AND commercial_verified_at IS NULL`).bind(now, actor.ownerGeneration).run();
     }
     return json({ metrics:counters.results[0], candidates:leads.results, recurringCents:revenue.results[0].cents,
-      daily:events.results, commercialPolicy:policy.results[0] ?? null, policyAudit: audit.results,
+      daily:events.results, commercialPolicy:policy.results[0] ?? null,
       utcDate:new Date(now*1000).toISOString().slice(0,10), outboundEnabled:false });
   } catch { return json({error:'unavailable'},503); }
 }
@@ -109,9 +108,11 @@ export async function onRequestPost({request,env}) {
     if (!row) return json({error:'candidate unavailable'},404);
     if (data.action==='verify') return verifiedCandidate(db,tenant,row,data,now);
     if (data.action==='outreach-eligibility') {
+      const commercialPolicy=await loadCommercialPolicy(db);
+      if (!commercialPolicy) return json({error:'authoritative commercial policy unavailable',eligible:false},503);
       const eligible=outreachEligibility({recipientVerified:data.recipientVerified===true,
         lawfulBasisVerified:data.lawfulBasisVerified===true,consentVerified:data.consentVerified===true,
-        channelPermitted:data.channelPermitted===true,suppressed:data.suppressed});
+        channelPermitted:data.channelPermitted===true,suppressed:data.suppressed},commercialPolicy);
       if (!row.workflow_id || !eligible || typeof data.recipientRef!=='string' || !/^[a-f0-9]{64}$/.test(data.recipientRef)) {
         return json({error:'verified recipient, lawful basis, consent, permitted channel and an unsuppressed contact are required',eligible:false},403);
       }

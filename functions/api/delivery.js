@@ -3,7 +3,7 @@ import { latestApprovedBusinessFacts } from '../lib/business-facts.mjs';
 import { json, readJson } from '../lib/http.mjs';
 import { publicUrl } from './audit.js';
 import { prepareStep } from '../lib/delivery.mjs';
-import { assessCommercialQuote } from '../lib/commercial-policy.mjs';
+import { assessCommercialQuote, loadCommercialPolicy } from '../lib/commercial-policy.mjs';
 
 const active = env => Boolean(env.DELIVERY_ENABLED === 'true' && env.STUDIO_DB);
 const uuid = /^[0-9a-f-]{36}$/;
@@ -106,9 +106,11 @@ export async function onRequestPost({ request, env }) {
     if (!next) return json({ error: 'stage requires valid evidence or an authorized reviewer' },403);
     let costReview = null;
     if (next.stage === 'quoted') {
+      const commercialPolicy=await loadCommercialPolicy(db);
+      if (!commercialPolicy) return json({error:'authoritative commercial policy unavailable'},503);
       let baseQuote;
       try { baseQuote=JSON.parse(next.quote); } catch {}
-      costReview=assessCommercialQuote(baseQuote,data.commercialCosts);
+      costReview=assessCommercialQuote(baseQuote,data.commercialCosts,commercialPolicy);
       if (!costReview?.eligible) {
         await db.prepare(`INSERT INTO commercial_policy_audit
           (id,policy_version,event,actor,subject_ref,details,occurred_at)

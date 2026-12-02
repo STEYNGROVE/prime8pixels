@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
-import { assessCommercialQuote, OWNER_COMMERCIAL_POLICY, outreachEligibility } from '../functions/lib/commercial-policy.mjs';
+import { assessCommercialQuote, loadCommercialPolicy, OWNER_COMMERCIAL_POLICY, outreachEligibility } from '../functions/lib/commercial-policy.mjs';
 
 const sql = new DatabaseSync(':memory:');
 sql.exec('PRAGMA foreign_keys=on');
@@ -9,6 +9,8 @@ for (const file of readdirSync(new URL('../migrations/', import.meta.url)).filte
   sql.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 }
 const policy=sql.prepare('SELECT * FROM commercial_owner_policy WHERE id=1').get();
+const db={prepare(query){return{bind(...args){return{async first(){return sql.prepare(query).get(...args)}}}}}};
+assert.deepEqual(await loadCommercialPolicy(db),OWNER_COMMERCIAL_POLICY);
 assert.equal(policy.vat_status,'UNKNOWN');
 assert.equal(policy.labour_rate_zar_per_hour,150);
 assert.equal(policy.payment_provider_policy,'ALL_ELIGIBLE_EXISTING_PROVIDERS');
@@ -33,5 +35,6 @@ assert.equal(assessCommercialQuote(quote,{labourHours:0}),null);
 assert.equal(outreachEligibility({recipientVerified:true,lawfulBasisVerified:true,consentVerified:true,channelPermitted:true,suppressed:false}),true);
 assert.equal(outreachEligibility({recipientVerified:true,lawfulBasisVerified:true,consentVerified:false,channelPermitted:true,suppressed:false}),false);
 assert.equal(outreachEligibility({recipientVerified:true,lawfulBasisVerified:true,consentVerified:true,channelPermitted:true,suppressed:true}),false);
+assert.equal(outreachEligibility({recipientVerified:true,lawfulBasisVerified:true,consentVerified:true,channelPermitted:true},null),false);
 sql.close();
 console.log('Commercial owner policy, immutable audit, quote margin and outreach gates: PASS');
