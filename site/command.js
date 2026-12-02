@@ -59,6 +59,7 @@ function render(data) {
   const operator = data.role === 'operator';
   get('workspace-records').hidden = false;
   get('workspace-edit').hidden = get('workspace-overview').hidden = !operator;
+  get('account-connections').hidden = !operator;
   get('workspace-logout').hidden = token === ownerSession;
   get('website-vault').hidden = !operator;
   if (operator) services.show();
@@ -156,7 +157,7 @@ function signOut() {
   get('support-status').textContent='';
   get('customer-support').hidden=true;
   clearEditor();
-  for (const id of ['workspace-overview','workspace-edit','workspace-records','workspace-logout']) get(id).hidden = true;
+  for (const id of ['workspace-overview','account-connections','workspace-edit','workspace-records','workspace-logout']) get(id).hidden = true;
   for (const id of ['workspace-list','workspace-pipeline','workspace-service-due','workspace-audit','workspace-health','workspace-totals','workspace-status','workspace-save-status','forecast']) get(id).textContent = '';
 }
 get('workspace-logout').addEventListener('click', signOut);

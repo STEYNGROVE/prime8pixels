@@ -44,6 +44,7 @@
 </section>
 <section class="launch-panel" id="workspace-overview" hidden>
 <h2 data-af="Bedryfsoorsig">Operations overview</h2>
+<p><a class="btn small" href="#account-connections" data-af="Koppel rekeninge">Connect accounts</a></p>
 <pre id="workspace-totals"></pre><pre id="workspace-health"></pre>
 <h3 data-af="Kommersiële pyplyn">Commercial pipeline</h3>
 <ul id="workspace-pipeline"></ul>
@@ -54,6 +55,19 @@
 <label><span data-af="Verwagte maandelikse koste (R)">Expected monthly cost (R)</span><input id="forecast-cost" type="number" min="0" max="100000000" value="0"></label>
 <label><span data-af="Verwagte maandelikse opbrengs per kliënt (R)">Expected monthly revenue per customer (R)</span><input id="forecast-customer" type="number" min="0" max="100000000" value="0"></label>
 <output id="forecast" aria-live="polite"></output>
+</section>
+<section class="launch-panel" id="account-connections" hidden>
+<h2 data-af="Rekeningverbindings">Account connections</h2>
+<p data-af="Gebruik hierdie eienaar-alleen-skerm om net die ontbrekende verskafferverifikasies te voltooi. Moenie wagwoorde, API-sleutels of tokens hier plak nie.">Use this owner-only screen to complete only missing provider authentication. Do not paste passwords, API keys, or tokens here.</p>
+<p><strong data-af="Ontdekking bly beskikbaar.">Discovery remains available.</strong> Lawful outreach still requires a verified recipient, consent or other valid lawful basis, permitted channel, and suppression check. Payment verification does not block those activities.</p>
+<ul>
+<li><strong>Business email — owner action required.</strong> The designated sender is <code>prim8pixels777@gmail.com</code>. The connected Google identity is not this sender, and this application has no Gmail OAuth callback or sending credential. <a href="https://accounts.google.com/AccountChooser?service=mail&amp;continue=https%3A%2F%2Fmail.google.com%2F" target="_blank" rel="noopener noreferrer">Sign in to the business Gmail account</a>. Then connect that mailbox through an approved OAuth integration; sign-in alone does not authorize this app to send.</li>
+<li><strong>PayFast — merchant status and scoped access required.</strong> <a href="https://my.payfast.io/" target="_blank" rel="noopener noreferrer">Sign in to the PayFast merchant dashboard</a>. Confirm current merchant eligibility and whether a read-only API credential is available. No PayFast credential is configured here.</li>
+<li><strong>PayPal — read-only OAuth grant required.</strong> <a href="https://www.paypal.com/signin" target="_blank" rel="noopener noreferrer">Sign in to PayPal</a>. No PayPal OAuth application or reporting permission is configured in this workspace.</li>
+<li><strong>Binance — read-only API authorization required.</strong> <a href="https://accounts.binance.com/en/login" target="_blank" rel="noopener noreferrer">Sign in to Binance</a>. If this existing account is used for business settlement, authorize a read-only API key only. No key is configured here.</li>
+<li><strong>Bank settlement — institution not connected.</strong> No bank account or open-banking provider is configured, so there is no safe bank authentication link to show.</li>
+</ul>
+<p>Credentials must be added through the relevant approved private secret store after an integration supports the provider’s read-only permissions. This page never requests or stores them. Until a provider is connected, balances, supplier credits, fees and cleared settlements remain unverified; no revenue or profit is claimed.</p>
 </section>
 <section class="launch-panel" id="service-admin" hidden>
 <h2 data-af="Dienshernuwings">Service renewals</h2>
