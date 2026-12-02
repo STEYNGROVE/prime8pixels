@@ -33,6 +33,8 @@ try {
   assert.deepEqual(enrollments.map(response => response.status).sort(), [200, 403]);
   assert.equal(ownerState().enrollment_expires, 0);
   assert.equal((await post('enroll', { pin })).status, 403);
+  sql.prepare('UPDATE owner_auth SET commercial_verified_at=? WHERE id=1').run(now());
+  assert.equal(ownerState().legacy_retired, 0);
 
   let code = await issueRecovery();
   assert.equal((await post('reset', { pin, code }, { from: 'https://other.example.test' })).status, 400);
@@ -91,7 +93,8 @@ try {
   assert.equal((await post('pin', { pin: oldPin })).status, 401);
   assert.equal((await post('pin', { pin })).status, 200);
 
-  sql.exec('UPDATE owner_auth SET legacy_retired=1 WHERE id=1');
+  sql.prepare('UPDATE owner_auth SET commercial_verified_at=? WHERE id=1').run(now());
+  assert.equal(ownerState().legacy_retired, 1);
   assert.equal((await request('workspace', { token: legacy })).status, 401);
   assert.equal((await request('workspace', { token: customer, jwt: null })).status, 200);
   assert.equal(sql.prepare('SELECT COUNT(*) AS count FROM workspace_records').get().count, 2);

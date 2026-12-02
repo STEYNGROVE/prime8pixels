@@ -92,7 +92,7 @@ UPDATE owner_auth SET enrollment_expires=unixepoch()+7200
 WHERE id=1 AND pin_hash IS NULL;
 ```
 
-Open [production owner enrollment](https://prime8pixels.pages.dev/api/owner-auth?continue=command) on the owner's handset and complete Cloudflare Access. Under **Set up or reset PIN**, enter the new PIN twice and save. Sign in with the PIN, open **Commercial opportunity dashboard**, and use **Add a passkey** if supported. The enrollment window closes when the PIN is saved. Future resets require a recovery code.
+Open [production owner enrollment](https://prime8pixels.pages.dev/api/owner-auth?continue=command) on the owner's handset and complete Cloudflare Access. Under **Set up or reset PIN**, enter the new PIN twice and save. Sign in with the PIN, open **Daily commercial dashboard**, and use **Add a passkey** if supported. The enrollment window closes when the PIN is saved. Future resets require a recovery code.
 
 ### Recover the PIN
 
@@ -112,7 +112,7 @@ Deliver the code directly to the verified owner through an approved private chan
 
 ### Retire the legacy operator codes
 
-Only after successful production owner verification, run the following against the verified production D1 database. The migration's trigger deletes legacy operator credential rows in the same statement and keeps customer credentials and business records.
+Migration 032 completes retirement after the first successful production commercial dashboard read from an Access-verified owner session with an active PIN-authenticated session. The trigger deletes legacy operator credential rows in the same statement. For a controlled manual retirement after successful verification, use the following SQL against the verified production D1 database.
 
 ```sql
 UPDATE owner_auth SET legacy_retired=1
