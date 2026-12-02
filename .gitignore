@@ -5,3 +5,8 @@
 /.qa-secrets/
 
 /node_modules/
+
+# Customer-specific offers, prospect data, proposals and execution notes stay out of this public repository.
+/commercial/
+/commercial-conversion-review.md
+/lightning-commercial-execution.md
