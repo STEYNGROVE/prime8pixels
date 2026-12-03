@@ -24,6 +24,7 @@ jobs:
       - run: node --disable-warning=ExperimentalWarning scripts/check-api.mjs
       - run: node --disable-warning=ExperimentalWarning tests/commercial-policy-integration.mjs
       - run: node --disable-warning=ExperimentalWarning tests/commercial-offer-private.mjs
+      - run: node --disable-warning=ExperimentalWarning tests/account-connections.mjs
       - run: node scripts/check-standalone.mjs
       - run: sh scripts/build-cloudflare.sh
       - run: npm install --no-save --package-lock=false playwright@1.65.1

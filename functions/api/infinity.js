@@ -116,6 +116,14 @@ export async function onRequestGet({
 
   ]);
 
+  const [providerConnections,statements,verifiedSettlementCount]=await Promise.all([
+   db.prepare(`SELECT provider,status,account_label,evidence_json,scopes_json,expires_at,verified_at,last_checked_at,error_code
+    FROM provider_connections WHERE tenant_id=? ORDER BY provider`).bind(tenant).all(),
+   db.prepare(`SELECT id,institution_label,currency,period_start,period_end,transaction_count,pending_count,cleared_gross_cents,
+    fees_cents,cleared_net_cents,status,imported_at FROM provider_statement_imports WHERE tenant_id=? ORDER BY imported_at DESC LIMIT 20`).bind(tenant).all(),
+   db.prepare("SELECT COUNT(*) count FROM provider_statement_imports WHERE tenant_id=? AND status='RECONCILED'").bind(tenant).first(),
+  ]);
+
   return json({
 
    version:'infinity-x-v2',
@@ -125,6 +133,10 @@ export async function onRequestGet({
    ).toISOString(),
 
    commercialPolicy:commercialPolicy??null,
+
+   providerConnections:(providerConnections.results??[]).map(row=>({...row,evidence:(()=>{try{return JSON.parse(row.evidence_json)}catch{return{}}})(),scopes:(()=>{try{return JSON.parse(row.scopes_json)}catch{return[]}})()})),
+   manualStatements:statements.results??[],
+   independentlyReconciledStatements:verifiedSettlementCount?.count??0,
 
    opportunities,
    research,

@@ -8,6 +8,7 @@ const get = id => document.getElementById(id);
 const af = document.documentElement.lang === 'af-ZA';
 const t = (en, other) => af ? other : en;
 const money = cents => new Intl.NumberFormat(af ? 'af-ZA' : 'en-ZA', { style: 'currency', currency: 'ZAR' }).format(cents / 100);
+const statementMoney = (cents,currency) => new Intl.NumberFormat(af ? 'af-ZA' : 'en-ZA', { style: 'currency', currency }).format(cents / 100);
 const types = Object.fromEntries(Object.entries({
   customer: ['Customer','Kliënt'], contact: ['Contact','Kontak'], quote: ['Quote','Kwotasie'], proposal: ['Proposal','Voorstel'],
   requirement: ['Requirement','Vereiste'], milestone: ['Milestone','Mylpaal'], approval: ['Approval','Goedkeuring'],
@@ -26,6 +27,103 @@ let editing;
 let sequence = 0;
 const vault = setupWebsiteVault(() => snapshot?.role === 'operator' ? token : null,t);
 const services = setupServiceAdmin(() => snapshot?.role === 'operator' ? token : null,t,money);
+
+const providerNames=['gmail','paypal','payfast','binance','vast','runpod','groq','salad','lightning'];
+function connectionStatus(provider,status) {
+  const target=document.querySelector(`[data-provider-status="${provider}"]`);
+  if(target) target.textContent=status;
+}
+async function loadConnections(identity,revision) {
+  if(snapshot?.role!=='operator')return;
+  try {
+    const response=await fetch('/api/account-connections',{cache:'no-store',redirect:'error',headers:authHeaders(identity)});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    if(revision!==sequence)return;
+    for(const item of data.connections??[])connectionStatus(item.provider,item.status);
+    if(data.providerOAuthCallback)get('gmail-callback-url').textContent=data.providerOAuthCallback;
+    const statementList=get('statement-list');
+    statementList.replaceChildren(...(data.statements??[]).map(statement=>{
+      const item=document.createElement('li');
+      item.append(document.createTextNode(`${statement.institution_label} · ${statement.period_start}–${statement.period_end} · ${statement.status} · cleared ${statementMoney(statement.cleared_net_cents,statement.currency)} · fees ${statementMoney(statement.fees_cents,statement.currency)} · ${statement.transaction_count} cleared, ${statement.pending_count} pending`));
+      if(statement.status==='PENDING_OWNER_REVIEW'){
+        const button=document.createElement('button');button.type='button';button.textContent='Attest owner review';button.dataset.statementAttest=statement.id;
+        button.addEventListener('click',()=>void attestStatement(statement.id,identity,revision));item.append(' ',button);
+      }
+      return item;
+    }));
+    get('statement-transactions').textContent=(data.transactions??[]).map(row=>[
+      row.transaction_date,'gross '+statementMoney(row.gross_cents,row.currency),'fee '+statementMoney(row.fee_cents,row.currency),'net '+statementMoney(row.net_cents,row.currency),
+      row.order_reference?'order '+row.order_reference:'no order reference','reference sha256 '+row.transaction_ref_sha256,
+    ].join(' · ')).join('\n');
+    get('statement-transactions').hidden=!(data.transactions??[]).length;
+    get('connections-status').textContent='Connection status refreshed. Credentials are never returned.';
+    get('connections-evidence').textContent=(data.connections??[]).map(item=>[
+      item.provider.toUpperCase()+' · '+item.status,
+      item.accountLabel??'',
+      item.lastCheckedAt?'Checked '+new Date(item.lastCheckedAt*1000).toISOString():'Not verified',
+      item.errorCode??'',
+      item.evidence&&Object.keys(item.evidence).length?JSON.stringify(item.evidence):'',
+    ].filter(Boolean).join(' · ')).join('\n');
+    get('connections-evidence').hidden=false;
+  } catch {
+    if(revision===sequence)get('connections-status').textContent='Connection status unavailable. No provider credentials were returned.';
+  }
+}
+async function attestStatement(id,identity,revision) {
+  if(!window.confirm('Confirm you reviewed this statement against the authenticated provider source. This records your attestation; it does not independently verify settlement or record revenue.'))return;
+  try{
+    const response=await fetch('/api/account-connections',{method:'POST',cache:'no-store',headers:{...authHeaders(identity),'Content-Type':'application/json'},
+      body:JSON.stringify({action:'attest-statement',id,confirmed:true})});
+    if(!response.ok)throw Error();
+    get('connections-status').textContent='Statement review attested. This is still not independent settlement verification.';
+    if(revision===sequence)await loadConnections(identity,revision);
+  }catch{if(revision===sequence)get('connections-status').textContent='Statement review could not be recorded.';}
+}
+async function connectionAction(provider,action,credentials) {
+  if(!token||snapshot?.role!=='operator')return;
+  const identity=token,revision=sequence;
+  get('connections-status').textContent=action==='connect'?'Connecting with a read-only verification request…':'Checking provider connection…';
+  try {
+    const response=await fetch('/api/account-connections',{method:'POST',cache:'no-store',redirect:'error',
+      headers:{...authHeaders(identity),'Content-Type':'application/json'},body:JSON.stringify({provider,action,...(credentials?{credentials}:{})})});
+    const data=await response.json().catch(()=>null);
+    if(revision!==sequence)return;
+    if(data?.status)connectionStatus(provider,data.status);
+    get('connections-status').textContent=response.ok
+      ? `${provider} · ${data?.status??'CONNECTED'}${data?.errorCode?' · '+data.errorCode:''}`
+      : `${provider} · ${data?.error??'Connection action failed'}${data?.errorCode?' · '+data.errorCode:''}`;
+    if(data?.evidence)get('connections-evidence').textContent=JSON.stringify({provider,status:data.status,accountLabel:data.accountLabel,evidence:data.evidence,errorCode:data.errorCode},null,2);
+    get('connections-evidence').hidden=!data?.evidence;
+  } catch { if(revision===sequence)get('connections-status').textContent='Connection action unavailable.'; }
+}
+for(const form of document.querySelectorAll('[data-provider-form]'))form.addEventListener('submit',event=>{
+  event.preventDefault();
+  const provider=form.dataset.providerForm;
+  const credentials=Object.fromEntries(new FormData(form).entries());
+  form.reset();
+  void connectionAction(provider,'connect',credentials);
+  for(const key of Object.keys(credentials))credentials[key]='';
+});
+for(const button of document.querySelectorAll('[data-provider-verify]'))button.addEventListener('click',()=>void connectionAction(button.dataset.providerVerify,'verify'));
+for(const button of document.querySelectorAll('[data-provider-disconnect]'))button.addEventListener('click',()=>void connectionAction(button.dataset.providerDisconnect,'disconnect'));
+get('gmail-authorize').addEventListener('click',()=>{location.href='/api/account-connections?action=authorize&provider=gmail';});
+get('statement-import-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!token||snapshot?.role!=='operator')return;
+  const form=event.currentTarget,body=new FormData(form),identity=token,revision=sequence;
+  form.reset();get('connections-status').textContent='Importing and validating statement locally…';
+  void (async()=>{
+    try{
+      const response=await fetch('/api/account-connections',{method:'POST',cache:'no-store',redirect:'error',headers:authHeaders(identity),body});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok)throw Error(result?.error||'statement import failed');
+      if(revision!==sequence)return;
+      get('connections-status').textContent=`Statement ${result.statement.status} · ${result.statement.currency} · ${result.statement.transactionCount} cleared; ${result.statement.pendingCount} pending. No revenue was recorded.`;
+      await loadConnections(identity,revision);
+    }catch(error){if(revision===sequence)get('connections-status').textContent=error.message==='Failed to fetch'?'Statement import unavailable.':'Statement import failed validation.';}
+  })();
+});
 
 function clearEditor() {
   editing = null;
@@ -129,6 +227,7 @@ async function load(identity, revision) {
   render(data);
   await Promise.all([loadDelivery(identity,revision), data.role==='operator' ? Promise.all([loadSpecialists(identity,revision),loadCommercial(identity,revision)]) : Promise.resolve()]);
   if (revision===sequence) {
+    if(data.role==='operator')await loadConnections(identity,revision);
     get('customer-support').hidden=data.role!=='customer';
     if (data.role==='operator') syncSpecialistLinks();
   }
@@ -155,6 +254,11 @@ function signOut() {
   clearCommercial();
   get('support-form').reset();
   get('support-status').textContent='';
+  get('connections-status').textContent='';
+  get('connections-evidence').textContent='';
+  get('connections-evidence').hidden=true;
+  get('statement-list').replaceChildren();get('statement-transactions').textContent='';get('statement-transactions').hidden=true;
+  for(const provider of providerNames)connectionStatus(provider,'UNCONFIGURED');
   get('customer-support').hidden=true;
   clearEditor();
   for (const id of ['workspace-overview','account-connections','workspace-edit','workspace-records','workspace-logout']) get(id).hidden = true;

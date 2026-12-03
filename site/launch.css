@@ -31,3 +31,8 @@
 #vault-fact-panel summary { cursor: pointer; min-height: 44px; font-weight: 700; }
 #vault-fact-fields fieldset { min-width: 0; margin: 1rem 0; }
 #vault-fact-fields input[type="checkbox"] { width: 1.3rem; min-height: 1.3rem; }
+.connection-card { border: 1px solid #79538f; border-radius: 10px; padding: 16px; margin-block: 16px; background: #191021; }
+.connection-card h3 { margin-top: 0; }
+.connection-card h3 span { color: var(--lime); font-size: .8em; }
+.connection-card form { max-width: 620px; }
+.connection-card code { overflow-wrap: anywhere; }

@@ -44,12 +44,21 @@ export async function onRequestGet({request,env}) {
         independent_settlement_verification,actual_cost_reconciliation,updated_at,owner_reference
         FROM commercial_owner_policy WHERE id=1`).bind(),
     ]);
+    const [providerConnections,manualStatements,verifiedSettlements]=await Promise.all([
+      db.prepare(`SELECT provider,status,account_label,evidence_json,scopes_json,expires_at,verified_at,last_checked_at,error_code
+        FROM provider_connections WHERE tenant_id=? ORDER BY provider`).bind(tenant).all(),
+      db.prepare(`SELECT id,institution_label,currency,period_start,period_end,transaction_count,pending_count,cleared_gross_cents,
+        fees_cents,cleared_net_cents,status,imported_at FROM provider_statement_imports WHERE tenant_id=? ORDER BY imported_at DESC LIMIT 20`).bind(tenant).all(),
+      db.prepare("SELECT COUNT(*) count FROM provider_statement_imports WHERE tenant_id=? AND status='RECONCILED'").bind(tenant).first(),
+    ]);
     if (actor.ownerGeneration !== undefined) {
       await db.prepare(`UPDATE owner_auth SET commercial_verified_at=?
         WHERE id=1 AND generation=? AND commercial_verified_at IS NULL`).bind(now, actor.ownerGeneration).run();
     }
     return json({ metrics:counters.results[0], candidates:leads.results, recurringCents:revenue.results[0].cents,
       daily:events.results, commercialPolicy:policy.results[0] ?? null,
+      providerConnections:(providerConnections.results??[]).map(row=>({...row,evidence:(()=>{try{return JSON.parse(row.evidence_json)}catch{return{}}})(),scopes:(()=>{try{return JSON.parse(row.scopes_json)}catch{return[]}})()})),
+      manualStatements:manualStatements.results??[],independentlyReconciledStatements:verifiedSettlements?.count??0,
       utcDate:new Date(now*1000).toISOString().slice(0,10), outboundEnabled:false });
   } catch { return json({error:'unavailable'},503); }
 }
