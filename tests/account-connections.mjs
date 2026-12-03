@@ -22,7 +22,7 @@ try {
  assert.deepEqual(await decryptProviderData(cryptoFixture,env),{privateValue:'fixture'});
  await assert.rejects(()=>decryptProviderData(cryptoFixture,{PROVIDER_CONNECTION_ENCRYPTION_KEY:'0'.repeat(64)}));
 
- let googleGranted=false;
+ let googleGranted=false,yocoGranted=false;
  globalThis.fetch=async (url,options={})=>{
   const href=String(url);
   if(href==='https://api.groq.com/openai/v1/models')return Response.json({data:[{id:'fixture-model'}]});
@@ -32,7 +32,29 @@ try {
   }
   if(href==='https://cloud.vast.ai/api/v0/users/current/')return Response.json({user:{id:7,email:'owner@example.test',balance:4.25}});
   if(href==='https://rest.runpod.io/v1/pods')return Response.json([]);
-  if(href==='https://api.salad.com/api/public/organizations/acme/projects/production/containers')return Response.json({items:[]});
+  if(href==='https://api.salad.com/api/public/organizations/acme/projects/production/containers'){
+   assert.equal(options.headers['Salad-Api-Key'],'synthetic-salad-key');assert.equal(options.headers.Authorization,undefined);
+   return Response.json({items:[]});
+  }
+  if(href==='https://ai.salad.cloud/v1/models'){
+   assert.equal(options.method,undefined);assert.equal(options.headers.Authorization,'Bearer synthetic-salad-ai-key');
+   return Response.json({data:[{id:'qwen3.6-35b-a3b',owned_by:'salad'},{id:'new-live-model',owned_by:'salad'}]});
+  }
+  if(href==='https://api.paystack.co/balance'){
+   assert.equal(options.method,undefined);assert.equal(options.headers.Authorization,'Bearer sk_live_fixture_key');
+   return Response.json({status:true,data:[{currency:'ZAR',balance:12500}]});
+  }
+  if(href==='https://iam.yoco.com/oauth2/token'&&options.method==='POST'){
+   assert.equal(new URLSearchParams(options.body).get('grant_type'),'authorization_code');
+   return Response.json({access_token:'synthetic-yoco-access',refresh_token:'synthetic-yoco-refresh',expires_in:1209599,scope:'openid offline_access business/orders:read'});
+  }
+  if(href==='https://iam.yoco.com/userinfo'){
+   yocoGranted=true;assert.equal(options.headers.Authorization,'Bearer synthetic-yoco-access');
+   return Response.json({user_id:'merchant-1',default_business_id:'business-1',business_ids:['business-1']});
+  }
+  if(href==='https://api.yoco.com/v1/payments/?limit=1'){
+   assert.equal(options.headers.Authorization,'Bearer synthetic-yoco-access');return Response.json({data:[],next_cursor:null});
+  }
   if(href==='https://api-m.paypal.com/v1/oauth2/token'){
    assert.equal(options.method,'POST');assert.equal(options.body,'grant_type=client_credentials');
    return Response.json({access_token:'synthetic-paypal-token',scope:'https://uri.paypal.com/services/reporting/balances/read'});
@@ -42,7 +64,7 @@ try {
    return Response.json({balances:[{currency_code:'USD',available_balance:{value:'4.00'},primary:true}]});
   }
   if(href==='https://oauth2.googleapis.com/token'&&options.method==='POST')return Response.json({access_token:'synthetic-access-token',refresh_token:'synthetic-refresh-token',expires_in:3600,
-   scope:'openid email https://www.googleapis.com/auth/gmail.send'});
+   scope:'openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly'});
   if(href==='https://openidconnect.googleapis.com/v1/userinfo'){
    googleGranted=true;assert.equal(options.headers.Authorization,'Bearer synthetic-access-token');
    return Response.json({sub:'fixture-business-sub',email:'prim8pixels777@gmail.com',email_verified:true});
@@ -67,6 +89,11 @@ try {
  assert.equal(vast.evidence.providerCreditIsUnrestrictedCash,false);assert.equal(vast.evidence.providerCreditUsd,4.25);
  assert.equal((await verifyApiProvider('runpod',{apiKey:'synthetic-runpod-key'})).evidence.resourceInventoryCount,0);
  assert.equal((await verifyApiProvider('salad',{apiKey:'synthetic-salad-key',organization:'acme',project:'production'})).evidence.containerGroups,0);
+ const saladAi=await verifyApiProvider('salad-ai',{apiKey:'synthetic-salad-ai-key',organization:'gpucompute1'});
+ assert.equal(saladAi.evidence.authenticated,true);assert.equal(saladAi.evidence.modelCatalogue.length,2);
+ assert.equal(saladAi.evidence.modelCatalogue[0].inputUsdPerMillion,0.06);assert.equal(saladAi.evidence.billableInferenceAuthorized,false);
+ const paystack=await verifyApiProvider('paystack',{apiKey:'sk_live_fixture_key'});
+ assert.equal(paystack.evidence.balances[0].available,125);assert.equal(paystack.evidence.balances[0].unrestrictedBankCash,false);
  const paypal=await verifyPayPal({clientId:'synthetic-paypal-client',clientSecret:'synthetic-paypal-secret',environment:'live'});
  assert.equal(paypal.evidence.balances[0].available,4);assert.equal(paypal.evidence.balanceType,'provider balance; unrestricted bank cash not established');
  const safeFetch=globalThis.fetch;
@@ -76,7 +103,7 @@ try {
  globalThis.fetch=safeFetch;
 
  const gmail=await endpoint(onRequestPost,'/api/account-connections','POST',{action:'connect',provider:'gmail',credentials:{
-  clientId:'synthetic-client.apps.googleusercontent.com',clientSecret:'synthetic-client-secret-value'}});
+  clientId:'synthetic-client.apps.googleusercontent.com',clientSecret:'synthetic-client-secret-value',expectedEmail:'prim8pixels777@gmail.com'}});
  assert.equal(gmail.status,200);assert.equal((await gmail.json()).status,'CONNECTED');
  const start=await endpoint(onRequestGet,'/api/account-connections?action=authorize&provider=gmail');
  assert.equal(start.status,302);const authorization=new URL(start.headers.get('Location'));
@@ -84,6 +111,7 @@ try {
  assert.equal(authorization.searchParams.get('redirect_uri'),origin+'/api/account-connections/callback');
  assert.equal(authorization.searchParams.get('code_challenge_method'),'S256');
  assert.ok(authorization.searchParams.get('scope').includes('gmail.send'));
+ assert.ok(authorization.searchParams.get('scope').includes('gmail.readonly'));
  const callback=await googleCallback({env,params:{},request:new Request(origin+'/api/account-connections/callback?state='+encodeURIComponent(authorization.searchParams.get('state'))+'&code=synthetic-code',
   {headers:{'Cf-Access-Jwt-Assertion':assertion,Cookie:cookie}})});
  assert.equal(callback.status,302);assert.equal(googleGranted,true);
@@ -92,6 +120,18 @@ try {
  const usedState=await googleCallback({env,params:{},request:new Request(origin+'/api/account-connections/callback?state='+encodeURIComponent(authorization.searchParams.get('state'))+'&code=again',
   {headers:{'Cf-Access-Jwt-Assertion':assertion,Cookie:cookie}})});
  assert.equal(usedState.status,400);
+
+ const yoco=await endpoint(onRequestPost,'/api/account-connections','POST',{action:'connect',provider:'yoco',credentials:{clientId:'synthetic-yoco-client',clientSecret:'synthetic-yoco-client-secret'}});
+ assert.equal(yoco.status,200);assert.equal((await yoco.json()).oauthRequired,true);
+ const yocoStart=await endpoint(onRequestGet,'/api/account-connections?action=authorize&provider=yoco');
+ assert.equal(yocoStart.status,302);const yocoAuthorization=new URL(yocoStart.headers.get('Location'));
+ assert.equal(yocoAuthorization.origin,'https://iam.yoco.com');assert.equal(yocoAuthorization.pathname,'/oauth2/auth');
+ assert.ok(yocoAuthorization.searchParams.get('scope').includes('business/orders:read'));
+ const yocoCallback=await googleCallback({env,params:{},request:new Request(origin+'/api/account-connections/callback?state='+encodeURIComponent(yocoAuthorization.searchParams.get('state'))+'&code=synthetic-yoco-code',
+  {headers:{'Cf-Access-Jwt-Assertion':assertion,Cookie:cookie}})});
+ assert.equal(yocoCallback.status,302);assert.equal(yocoGranted,true);
+ const yocoRow=sql.prepare("SELECT status,account_label FROM provider_connections WHERE provider='yoco'").get();
+ assert.equal(yocoRow.status,'VERIFIED');assert.equal(yocoRow.account_label,'Yoco business business-1');
 
  const status=await endpoint(onRequestGet,'/api/account-connections');assert.equal(status.status,200);
  const publicState=await status.json();assert.equal(publicState.connections.find(x=>x.provider==='gmail').status,'VERIFIED');

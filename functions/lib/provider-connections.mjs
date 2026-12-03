@@ -1,7 +1,7 @@
 const tenant='prime8pixels';
 const encoder=new TextEncoder();
 const dec=new TextDecoder();
-const providers=['gmail','paypal','payfast','binance','vast','runpod','groq','salad','lightning'];
+const providers=['gmail','paypal','payfast','paystack','yoco','binance','vast','runpod','groq','salad','salad-ai','lightning'];
 const now=()=>Math.floor(Date.now()/1000);
 const safeLabel=value=>typeof value==='string'?value.slice(0,180):null;
 
@@ -32,11 +32,14 @@ export function providerCatalog() {
   {provider:'gmail',auth:'Google OAuth 2.0',checks:['verified email','Gmail send scope'],financial:false},
   {provider:'paypal',auth:'PayPal OAuth client credentials',checks:['provider API authentication','available balance'],financial:true},
   {provider:'payfast',auth:'Merchant ID and passphrase',checks:['PayFast API authentication'],financial:false},
+  {provider:'paystack',auth:'Paystack server API key',checks:['authenticated available balances','read-only balance ledger'],financial:true},
+  {provider:'yoco',auth:'Yoco OAuth 2.0',checks:['merchant identity','business/orders:read permission','read-only payments endpoint'],financial:true},
   {provider:'binance',auth:'Read-only API key and secret',checks:['read-only permissions','account balances'],financial:true},
   {provider:'vast',auth:'Vast API key',checks:['account identity','provider credit'],financial:true},
   {provider:'runpod',auth:'Runpod API key',checks:['API authentication','resource inventory'],financial:false},
   {provider:'groq',auth:'Groq API key',checks:['API authentication','available model list'],financial:false},
-  {provider:'salad',auth:'SaladCloud API key and organization/project',checks:['read-only container inventory'],financial:false},
+  {provider:'salad',auth:'SaladCloud Container Management API key',checks:['read-only container inventory'],financial:false},
+  {provider:'salad-ai',auth:'Salad AI Gateway bearer key',checks:['live model catalogue','published rates'],financial:false},
   {provider:'lightning',auth:'Not connected',checks:['no supported non-billable balance endpoint configured'],financial:false},
  ];
 }
@@ -48,7 +51,9 @@ export function publicConnectionRows(rows,at=now()) {
   if(row?.expires_at&&row.expires_at<=at) status='EXPIRED';
   let evidence={};
   try { evidence=JSON.parse(row?.evidence_json||'{}'); } catch {}
-  return {provider:item.provider,status,auth:item.auth,checks:item.checks,financial:item.financial,
+  const classification=item.provider==='lightning'?'UNSUPPORTED':status==='VERIFIED'?'VERIFIED':status==='CONNECTED'?'CONNECTED BUT UNVERIFIED':
+   status==='EXPIRED'?'AUTHORIZATION REQUIRED':status==='UNAVAILABLE'?'FAILED':'AUTHORIZATION REQUIRED';
+  return {provider:item.provider,status,classification,auth:item.auth,checks:item.checks,financial:item.financial,
    accountLabel:safeLabel(row?.account_label),evidence,verifiedAt:row?.verified_at??null,lastCheckedAt:row?.last_checked_at??null,
    errorCode:row?.error_code??null,scopes:(()=>{try{return JSON.parse(row?.scopes_json||'[]')}catch{return[]}})()};
  });
@@ -99,6 +104,21 @@ export async function verifyApiProvider(provider,credentials) {
   const data=await readJson(r);if(!r.ok||!Array.isArray(data?.data))throw internalFailure(r.status===401?'invalid-credential':'provider-unavailable');
   return {accountLabel:'Groq API key',evidence:{authenticated:true,modelsAvailable:data.data.length,financialBalance:'unavailable'}};
  }
+ if(provider==='salad-ai'){
+  const r=await request('https://ai.salad.cloud/v1/models',{headers:bearer(credentials.apiKey)});
+  const data=await readJson(r);if(!r.ok||!Array.isArray(data?.data)||!data.data.every(model=>typeof model?.id==='string'))
+   throw internalFailure(r.status===401||r.status===403?'invalid-credential':'provider-unavailable');
+  const published={
+   'qwen3.6-35b-a3b':{inputUsdPerMillion:0.06,outputUsdPerMillion:0.95,contextTokens:262144,capabilities:['chat','streaming','tools','structured-output','reasoning','text','image']},
+   'qwen3.6-27b':{inputUsdPerMillion:0.29,outputUsdPerMillion:1.90,contextTokens:262144,capabilities:['chat','streaming','tools','structured-output','reasoning','text','image']},
+   'qwen3.5-35b-a3b':{inputUsdPerMillion:0.06,outputUsdPerMillion:0.90,contextTokens:262144,capabilities:['chat','streaming','tools','structured-output','reasoning','text','image']},
+   'qwen3.5-9b':{inputUsdPerMillion:0.07,outputUsdPerMillion:0.23,contextTokens:262144,capabilities:['chat','streaming','tools','structured-output','reasoning','text','image']},
+  };
+  const models=data.data.slice(0,200).map(model=>({id:model.id,ownedBy:typeof model.owned_by==='string'?model.owned_by.slice(0,80):null,
+   ...(published[model.id]??{pricing:'unpublished',contextTokens:null,capabilities:[]})}));
+  return {accountLabel:'Salad AI Gateway',evidence:{authenticated:true,modelCatalogue:models,pricingSource:'https://docs.salad.com/ai-gateway/reference/pricing',
+   catalogueSource:'https://ai.salad.cloud/v1/models',creditBalance:'not-verified',billableInferenceAuthorized:false}};
+ }
  if(provider==='vast'){
   const r=await request('https://cloud.vast.ai/api/v0/users/current/',{headers:bearer(credentials.apiKey)});
   const data=await readJson(r),user=data?.user??data;
@@ -115,10 +135,19 @@ export async function verifyApiProvider(provider,credentials) {
  if(provider==='salad'){
   if(!/^[a-z0-9-]{2,80}$/i.test(credentials.organization||'')||!/^[a-z0-9-]{2,80}$/i.test(credentials.project||''))throw internalFailure('invalid-configuration');
   const org=encodeURIComponent(credentials.organization),project=encodeURIComponent(credentials.project);
-  const r=await request(`https://api.salad.com/api/public/organizations/${org}/projects/${project}/containers`,{headers:bearer(credentials.apiKey)});
+  const r=await request(`https://api.salad.com/api/public/organizations/${org}/projects/${project}/containers`,{headers:{'Salad-Api-Key':credentials.apiKey,Accept:'application/json'}});
   const data=await readJson(r);const items=data?.items??data?.container_groups;
   if(!r.ok||!Array.isArray(items))throw internalFailure(r.status===401||r.status===403?'invalid-credential':'provider-unavailable');
   return {accountLabel:credentials.organization+'/'+credentials.project,evidence:{authenticated:true,containerGroups:items.length,providerBalance:'unavailable'}};
+ }
+ if(provider==='paystack'){
+  const r=await request('https://api.paystack.co/balance',{headers:bearer(credentials.apiKey)});
+  const data=await readJson(r);if(!r.ok||data?.status!==true||!Array.isArray(data.data))throw internalFailure(r.status===401?'invalid-credential':'provider-unavailable');
+  const testMode=credentials.apiKey.startsWith('sk_test_');
+  const balances=data.data.filter(item=>typeof item.currency==='string'&&Number.isSafeInteger(item.balance)).map(item=>({currency:item.currency,
+   balanceMinor:item.balance,available:item.balance/100,providerBalance:true,unrestrictedBankCash:false,liveSettlementFunds:!testMode}));
+  return {accountLabel:'Paystack integration',evidence:{authenticated:true,testMode,balances,
+   settlementEligible:!testMode,settlementMethod:'provider balance; payout/bank settlement not established'}};
  }
  if(provider==='binance'){
   const timestamp=Date.now(),query=`recvWindow=5000&timestamp=${timestamp}`;
@@ -146,6 +175,21 @@ export async function verifyApiProvider(provider,credentials) {
  throw internalFailure(provider==='lightning'?'read-only-api-unavailable':'provider-not-supported');
 }
 
+export async function verifyYocoIdentity(accessToken) {
+ const r=await request('https://iam.yoco.com/userinfo',{headers:bearer(accessToken)});
+ const data=await readJson(r);
+ if(!r.ok||typeof data?.user_id!=='string'||typeof data?.default_business_id!=='string')
+  throw internalFailure(r.status===401?'expired-token':'provider-unavailable');
+ return {userId:data.user_id,businessId:data.default_business_id,businessCount:Array.isArray(data.business_ids)?data.business_ids.length:0};
+}
+
+export async function verifyYocoPayments(accessToken) {
+ const r=await request('https://api.yoco.com/v1/payments/?limit=1',{headers:bearer(accessToken)});
+ const data=await readJson(r);
+ if(!r.ok||!Array.isArray(data?.data))throw internalFailure(r.status===401?'expired-token':r.status===403?'scope-required':'provider-unavailable');
+ return {latestPaymentRecordsReturned:data.data.length,paymentRecordEndpoint:'verified-read-only',bankSettlement:'not-established'};
+}
+
 export async function verifyPayPal(credentials) {
  const api=credentials.environment==='sandbox'?'https://api-m.sandbox.paypal.com':'https://api-m.paypal.com';
  const encoded=btoa(credentials.clientId+':'+credentials.clientSecret);
@@ -163,11 +207,11 @@ export async function verifyPayPal(credentials) {
  return {accountLabel:'PayPal REST application',evidence:{authenticated:true,balances:balances.balances.map(row=>({currency_code:String(row.currency_code||'').slice(0,4),available:Number(row.available_balance?.value||row.primary_currency?.value||0),primary:Boolean(row.primary)})),balanceType:'provider balance; unrestricted bank cash not established'},scopes};
 }
 
-export async function verifyGoogleAccessToken(accessToken,fetcher=fetch) {
+export async function verifyGoogleAccessToken(accessToken,expectedEmail='prim8pixels777@gmail.com',fetcher=fetch) {
  const r=await fetcher('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+accessToken},redirect:'manual',signal:AbortSignal.timeout(8000)});
  const data=await readJson(r);
  if(!r.ok||typeof data?.email!=='string'||data.email_verified!==true||typeof data.sub!=='string')throw internalFailure(r.status===401?'expired-token':'provider-unavailable');
- if(data.email.toLowerCase()!=='prim8pixels777@gmail.com')throw internalFailure('business-identity-mismatch');
+ if(typeof expectedEmail!=='string'||data.email.toLowerCase()!==expectedEmail.toLowerCase())throw internalFailure('business-identity-mismatch');
  return {email:data.email,subject:data.sub};
 }
 
@@ -182,4 +226,4 @@ export async function pkceChallenge(verifier) {
 }
 export const supportedProvider=provider=>providers.includes(provider);
 export const connectionNow=now;
-export const safeProviderError=error=>['invalid-credential','provider-unavailable','provider-redirect-denied','api-key-not-read-only','reporting-scope-required','business-identity-mismatch','expired-token','read-only-api-unavailable','provider-not-supported','encryption-unconfigured','credential-decryption-failed','invalid-configuration'].includes(error?.code)?error.code:'provider-unavailable';
+export const safeProviderError=error=>['invalid-credential','provider-unavailable','provider-redirect-denied','api-key-not-read-only','reporting-scope-required','scope-required','business-identity-mismatch','expired-token','read-only-api-unavailable','provider-not-supported','encryption-unconfigured','credential-decryption-failed','invalid-configuration'].includes(error?.code)?error.code:'provider-unavailable';

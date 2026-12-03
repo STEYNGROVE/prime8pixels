@@ -28,7 +28,7 @@ let sequence = 0;
 const vault = setupWebsiteVault(() => snapshot?.role === 'operator' ? token : null,t);
 const services = setupServiceAdmin(() => snapshot?.role === 'operator' ? token : null,t,money);
 
-const providerNames=['gmail','paypal','payfast','binance','vast','runpod','groq','salad','lightning'];
+const providerNames=['gmail','paypal','payfast','paystack','yoco','binance','vast','runpod','groq','salad','salad-ai','lightning'];
 function connectionStatus(provider,status) {
   const target=document.querySelector(`[data-provider-status="${provider}"]`);
   if(target) target.textContent=status;
@@ -59,7 +59,7 @@ async function loadConnections(identity,revision) {
     get('statement-transactions').hidden=!(data.transactions??[]).length;
     get('connections-status').textContent='Connection status refreshed. Credentials are never returned.';
     get('connections-evidence').textContent=(data.connections??[]).map(item=>[
-      item.provider.toUpperCase()+' · '+item.status,
+      item.provider.toUpperCase()+' · '+(item.classification??item.status),
       item.accountLabel??'',
       item.lastCheckedAt?'Checked '+new Date(item.lastCheckedAt*1000).toISOString():'Not verified',
       item.errorCode??'',
@@ -108,6 +108,7 @@ for(const form of document.querySelectorAll('[data-provider-form]'))form.addEven
 for(const button of document.querySelectorAll('[data-provider-verify]'))button.addEventListener('click',()=>void connectionAction(button.dataset.providerVerify,'verify'));
 for(const button of document.querySelectorAll('[data-provider-disconnect]'))button.addEventListener('click',()=>void connectionAction(button.dataset.providerDisconnect,'disconnect'));
 get('gmail-authorize').addEventListener('click',()=>{location.href='/api/account-connections?action=authorize&provider=gmail';});
+get('yoco-authorize').addEventListener('click',()=>{location.href='/api/account-connections?action=authorize&provider=yoco';});
 get('statement-import-form').addEventListener('submit',event=>{
   event.preventDefault();
   if(!token||snapshot?.role!=='operator')return;

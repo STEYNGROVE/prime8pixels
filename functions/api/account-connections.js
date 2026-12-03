@@ -1,12 +1,12 @@
 import { accessOwner, authenticateOperator } from '../lib/owner-access.mjs';
 import { decryptProviderData, encryptProviderData, publicConnectionRows, randomOAuthValue,
-  safeProviderError, sha256, supportedProvider, verifyApiProvider, verifyGoogleAccessToken, verifyPayPal } from '../lib/provider-connections.mjs';
+  safeProviderError, sha256, supportedProvider, verifyApiProvider, verifyGoogleAccessToken, verifyPayPal, verifyYocoIdentity, verifyYocoPayments } from '../lib/provider-connections.mjs';
 import { json, readJson } from '../lib/http.mjs';
 
 const tenant='prime8pixels';
 const now=()=>Math.floor(Date.now()/1000);
 const noStore=response=>{response.headers.set('Cache-Control','private, no-store');response.headers.set('X-Robots-Tag','noindex, nofollow');return response;};
-const oauthProviders=new Set(['gmail']);
+const oauthProviders=new Set(['gmail','yoco']);
 const unavailable=code=>noStore(json({error:code},503));
 const label=value=>typeof value==='string'?value.slice(0,180):null;
 function parseCsv(source) {
@@ -114,7 +114,14 @@ function credentialSchema(provider,data) {
  const str=(key,min=1,max=500)=>typeof c[key]==='string'&&c[key].trim().length>=min&&c[key].length<=max?c[key].trim():null;
  if(provider==='gmail'){
   const clientId=str('clientId',12,300),clientSecret=str('clientSecret',8,500);
-  return clientId&&clientSecret&&clientId.includes('.apps.googleusercontent.com')?{clientId,clientSecret}:null;
+  const expectedEmail=str('expectedEmail',6,120)?.toLowerCase();
+  const allowed=['prim8pixels777@gmail.com','prime8pixels777@gmail.com'];
+  return clientId&&clientSecret&&clientId.includes('.apps.googleusercontent.com')&&allowed.includes(expectedEmail)
+   ?{clientId,clientSecret,expectedEmail}:null;
+ }
+ if(provider==='yoco'){
+  const clientId=str('clientId',8,300),clientSecret=str('clientSecret',8,500);
+  return clientId&&clientSecret?{clientId,clientSecret}:null;
  }
  if(provider==='paypal'){
   const clientId=str('clientId',8,300),clientSecret=str('clientSecret',8,500),environment=c.environment;
@@ -124,11 +131,13 @@ function credentialSchema(provider,data) {
   const merchantId=str('merchantId',8,8),passphrase=str('passphrase',1,200);
   return merchantId&&/^\d{8}$/.test(merchantId)&&passphrase?{merchantId,passphrase}:null;
  }
- if(['binance','vast','runpod','groq','salad'].includes(provider)){
+ if(['binance','vast','runpod','groq','salad','salad-ai','paystack'].includes(provider)){
   const apiKey=str('apiKey',8,512);
   const out=apiKey?{apiKey}:null;
   if(provider==='binance'){const apiSecret=str('apiSecret',8,512);if(!out||!apiSecret)return null;out.apiSecret=apiSecret;}
   if(provider==='salad'){const organization=str('organization',2,80),project=str('project',2,80);if(!out||!organization||!project)return null;Object.assign(out,{organization,project});}
+  if(provider==='salad-ai'){const organization=str('organization',2,80);if(!out||!organization)return null;Object.assign(out,{organization});}
+  if(provider==='paystack'&&!/^sk_(live|test)_[A-Za-z0-9]+$/.test(apiKey))return null;
   if(!out)return null;
   if(provider==='groq'&&!/^gsk_[A-Za-z0-9_-]+$/.test(apiKey))return null;
   return out;
@@ -158,10 +167,36 @@ async function verifyStored(db,env,provider,record) {
     await db.prepare('UPDATE provider_connections SET credentials_ciphertext=?,expires_at=?,updated_at=? WHERE tenant_id=? AND provider=?')
      .bind(cipher,Math.floor(credentials.expiresAt/1000),now(),tenant,provider).run();
    }
-   const identity=await verifyGoogleAccessToken(accessToken);
+   const identity=await verifyGoogleAccessToken(accessToken,credentials.expectedEmail);
    const scopes=credentials.scope?.split(' ')??[];
-   if(!scopes.includes('https://www.googleapis.com/auth/gmail.send')) return {status:'UNAVAILABLE',errorCode:'gmail-send-scope-missing'};
-   return {status:'VERIFIED',accountLabel:identity.email,evidence:{authenticated:true,emailVerified:true,sendScope:true},scopes,expiresAt:Math.floor(credentials.expiresAt/1000)};
+   if(!scopes.includes('https://www.googleapis.com/auth/gmail.send')||!scopes.includes('https://www.googleapis.com/auth/gmail.readonly')) return {status:'UNAVAILABLE',errorCode:'gmail-scope-missing'};
+   return {status:'VERIFIED',accountLabel:identity.email,evidence:{authenticated:true,emailVerified:true,sendScope:true,readOnlyInboxScope:true},scopes,expiresAt:Math.floor(credentials.expiresAt/1000)};
+  }
+  if(provider==='yoco'){
+   if(!credentials.accessToken||!credentials.refreshToken)return {status:'CONNECTED',errorCode:null};
+   if(credentials.expiresAt<=Date.now()+60000){
+    const response=await fetch('https://iam.yoco.com/oauth2/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
+     headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:credentials.clientId,client_secret:credentials.clientSecret,
+      refresh_token:credentials.refreshToken,grant_type:'refresh_token'})});
+    const token=await response.json().catch(()=>null);
+    if(!response.ok||typeof token?.access_token!=='string'){
+     const status=token?.error==='invalid_grant'?'EXPIRED':'UNAVAILABLE';
+     await db.prepare(`UPDATE provider_connections SET status=?,error_code=?,last_checked_at=?,updated_at=? WHERE tenant_id=? AND provider=?`)
+      .bind(status,status==='EXPIRED'?'refresh-token-expired':'provider-unavailable',now(),now(),tenant,provider).run();
+     return {status,errorCode:status==='EXPIRED'?'refresh-token-expired':'provider-unavailable'};
+    }
+    credentials.accessToken=token.access_token;credentials.expiresAt=Date.now()+Number(token.expires_in||1209599)*1000;
+    if(typeof token.refresh_token==='string')credentials.refreshToken=token.refresh_token;
+    if(typeof token.scope==='string')credentials.scope=token.scope;
+    const cipher=await encryptProviderData(credentials,env);
+    await db.prepare('UPDATE provider_connections SET credentials_ciphertext=?,expires_at=?,updated_at=? WHERE tenant_id=? AND provider=?')
+     .bind(cipher,Math.floor(credentials.expiresAt/1000),now(),tenant,provider).run();
+   }
+   const scopes=credentials.scope?.split(' ')??[];
+   if(!scopes.includes('business/orders:read'))return {status:'UNAVAILABLE',errorCode:'scope-required'};
+   const identity=await verifyYocoIdentity(credentials.accessToken),payments=await verifyYocoPayments(credentials.accessToken);
+   return {status:'VERIFIED',accountLabel:'Yoco business '+identity.businessId,evidence:{authenticated:true,merchantIdentity:true,
+    businessId:identity.businessId,businessCount:identity.businessCount,...payments},scopes,expiresAt:Math.floor(credentials.expiresAt/1000)};
   }
   if(provider==='paypal'){
    const result=await verifyPayPal(credentials);
@@ -195,9 +230,12 @@ export async function onRequestGet(context) {
   ]);
   await audit(db,provider,'oauth-started',{});
   const redirectUri=new URL('/api/account-connections/callback',url.origin).href;
-  const auth=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  auth.search=new URLSearchParams({client_id:creds.clientId,redirect_uri:redirectUri,response_type:'code',scope:'openid email https://www.googleapis.com/auth/gmail.send',
-   access_type:'offline',include_granted_scopes:'true',prompt:'consent',state,code_challenge:await (await import('../lib/provider-connections.mjs')).pkceChallenge(verifier),code_challenge_method:'S256'}).toString();
+  if(provider==='gmail'&&(!creds.expectedEmail||!['prim8pixels777@gmail.com','prime8pixels777@gmail.com'].includes(creds.expectedEmail)))return noStore(json({error:'business sender must be owner-confirmed'},409));
+  const auth=new URL(provider==='gmail'?'https://accounts.google.com/o/oauth2/v2/auth':'https://iam.yoco.com/oauth2/auth');
+  const params=provider==='gmail'?{client_id:creds.clientId,redirect_uri:redirectUri,response_type:'code',scope:'openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly',
+   access_type:'offline',include_granted_scopes:'true',prompt:'consent',state,code_challenge:await (await import('../lib/provider-connections.mjs')).pkceChallenge(verifier),code_challenge_method:'S256'}:
+   {client_id:creds.clientId,redirect_uri:redirectUri,response_type:'code',scope:'openid offline_access business/orders:read',state};
+  auth.search=new URLSearchParams(params).toString();
   return new Response(null,{status:302,headers:{Location:auth.href,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
  }
  const {results}=await db.prepare('SELECT provider,status,account_label,evidence_json,scopes_json,expires_at,verified_at,last_checked_at,error_code FROM provider_connections WHERE tenant_id=?').bind(tenant).all();
@@ -209,6 +247,13 @@ export async function onRequestGet(context) {
   try{const result=await verifyApiProvider('groq',{apiKey:env.GROQ_API_KEY});status='VERIFIED';evidence=result.evidence;}
   catch(error){errorCode=safeProviderError(error);}
   results.push({provider:'groq',status,account_label:'Existing Groq Pages secret',evidence_json:JSON.stringify(evidence),
+   scopes_json:'[]',expires_at:null,verified_at:status==='VERIFIED'?now():null,last_checked_at:now(),error_code:errorCode});
+ }
+ if(!persistedProviders.has('salad-ai')&&typeof env.SALAD_AI_GATEWAY_API_KEY==='string'&&env.SALAD_AI_GATEWAY_API_KEY){
+  let status='UNAVAILABLE',evidence={},errorCode=null;
+  try{const result=await verifyApiProvider('salad-ai',{apiKey:env.SALAD_AI_GATEWAY_API_KEY,organization:env.SALAD_ORGANIZATION||'gpucompute1'});status='VERIFIED';evidence=result.evidence;}
+  catch(error){errorCode=safeProviderError(error);}
+  results.push({provider:'salad-ai',status,account_label:'Existing Salad AI Gateway runtime secret',evidence_json:JSON.stringify(evidence),
    scopes_json:'[]',expires_at:null,verified_at:status==='VERIFIED'?now():null,last_checked_at:now(),error_code:errorCode});
  }
  const statements=await db.prepare(`SELECT id,institution_label,currency,period_start,period_end,transaction_count,pending_count,
@@ -259,6 +304,11 @@ export async function onRequestPost(context) {
     return noStore(json({provider,status:'VERIFIED',accountLabel:'Existing Groq Pages secret',evidence:result.evidence,errorCode:null,credentialSource:'existing-runtime-secret'}));}
    catch(error){const errorCode=safeProviderError(error);return noStore(json({provider,status:'UNAVAILABLE',errorCode,credentialSource:'existing-runtime-secret'}));}
   }
+  if(!current&&provider==='salad-ai'&&typeof env.SALAD_AI_GATEWAY_API_KEY==='string'&&env.SALAD_AI_GATEWAY_API_KEY){
+   try{const result=await verifyApiProvider('salad-ai',{apiKey:env.SALAD_AI_GATEWAY_API_KEY,organization:env.SALAD_ORGANIZATION||'gpucompute1'});
+    return noStore(json({provider,status:'VERIFIED',accountLabel:'Existing Salad AI Gateway runtime secret',evidence:result.evidence,errorCode:null,credentialSource:'existing-runtime-secret'}));}
+   catch(error){const errorCode=safeProviderError(error);return noStore(json({provider,status:'UNAVAILABLE',errorCode,credentialSource:'existing-runtime-secret'}));}
+  }
   if(!current)return noStore(json({error:'connection not configured'},409));
   if(provider==='lightning')return noStore(json({provider,status:'UNAVAILABLE',errorCode:'read-only-api-unavailable'}));
   const result=await verifyStored(db,env,provider,current),verifiedAt=result.status==='VERIFIED'?now():null;
@@ -273,14 +323,14 @@ export async function onRequestPost(context) {
  if(data.action!=='connect')return noStore(json({error:'invalid action'},400));
  const credentials=credentialSchema(provider,data);if(!credentials)return noStore(json({error:'invalid credentials'},400));
  if(provider==='lightning')return noStore(json({provider,status:'UNAVAILABLE',errorCode:'read-only-api-unavailable'},409));
- let authKind=provider==='payfast'?'merchant-api':(['gmail','paypal'].includes(provider)?'oauth2':'api-key');
+ let authKind=provider==='payfast'?'merchant-api':(['gmail','paypal','yoco'].includes(provider)?'oauth2':'api-key');
  let status='CONNECTED',verification=null;
  try {
   await save(db,provider,authKind,credentials,status,{env,accountLabel:provider==='paypal'?`PayPal ${credentials.environment}`:null});
  } catch(error) {return unavailable(error?.message==='encryption-unconfigured'?'connection-encryption-unavailable':'connection-store-unavailable');}
  await audit(db,provider,'credentials-saved',{authKind});
  const saved=await row(db,provider);
- if(provider!=='gmail'){
+ if(!oauthProviders.has(provider)){
   verification=await verifyStored(db,env,provider,saved);status=verification.status;
   await db.prepare(`UPDATE provider_connections SET status=?,account_label=COALESCE(?,account_label),evidence_json=?,scopes_json=?,verified_at=?,last_checked_at=?,error_code=?,updated_at=? WHERE tenant_id=? AND provider=?`)
    .bind(status,verification.accountLabel??null,JSON.stringify(verification.evidence??{}),JSON.stringify(verification.scopes??[]),status==='VERIFIED'?now():null,
@@ -288,42 +338,46 @@ export async function onRequestPost(context) {
   await audit(db,provider,status==='VERIFIED'?'verified':'verification-failed',{status,errorCode:verification.errorCode??null});
  }
  return noStore(json({provider,status,accountLabel:label(verification?.accountLabel??null),evidence:verification?.evidence??{},
-  errorCode:verification?.errorCode??null,oauthRequired:provider==='gmail'}));
+  errorCode:verification?.errorCode??null,oauthRequired:oauthProviders.has(provider)}));
 }
 
 export async function completeGoogleOAuth(context) {
  const {request,env}=context,db=env.STUDIO_DB,url=new URL(request.url),state=url.searchParams.get('state'),code=url.searchParams.get('code');
  const ownerSub=await accessOwner(request,env,now());if(!ownerSub)return noStore(json({error:'Cloudflare Access owner identity required'},401));
- if(url.searchParams.has('error'))return noStore(json({error:'Google authorization was not completed'},400));
+ if(url.searchParams.has('error'))return noStore(json({error:'Provider authorization was not completed'},400));
  if(!state||state.length>256||!code||code.length>4096)return noStore(json({error:'invalid OAuth callback'},400));
- const stateHash=await sha256(state),pending=await db.prepare('SELECT owner_sub,owner_generation FROM provider_oauth_states WHERE state_hash=? AND tenant_id=? AND provider=\'gmail\' AND expires_at>?')
+ const stateHash=await sha256(state),pending=await db.prepare('SELECT provider,owner_sub,owner_generation FROM provider_oauth_states WHERE state_hash=? AND tenant_id=? AND provider IN (\'gmail\',\'yoco\') AND expires_at>?')
   .bind(stateHash,tenant,now()).first();
  if(!pending||pending.owner_sub!==ownerSub)return noStore(json({error:'OAuth state expired, mismatched or already used'},400));
+ const provider=pending.provider,google=provider==='gmail';
  const ownerState=await db.prepare('SELECT generation FROM owner_auth WHERE id=1').first();
  if(!ownerState||ownerState.generation!==pending.owner_generation)return noStore(json({error:'owner session changed during OAuth'},401));
- const grant=await db.prepare('DELETE FROM provider_oauth_states WHERE state_hash=? AND tenant_id=? AND owner_sub=? AND owner_generation=? AND provider=\'gmail\' AND expires_at>? RETURNING verifier_ciphertext')
-  .bind(stateHash,tenant,ownerSub,pending.owner_generation,now()).first();
+ const grant=await db.prepare('DELETE FROM provider_oauth_states WHERE state_hash=? AND tenant_id=? AND owner_sub=? AND owner_generation=? AND provider=? AND expires_at>? RETURNING verifier_ciphertext')
+  .bind(stateHash,tenant,ownerSub,pending.owner_generation,provider,now()).first();
  if(!grant)return noStore(json({error:'OAuth state expired or already used'},400));
- const current=await row(db,'gmail');if(!current)return noStore(json({error:'OAuth client not configured'},409));
+ const current=await row(db,provider);if(!current)return noStore(json({error:'OAuth client not configured'},409));
  const credentials=await decryptProviderData(current.credentials_ciphertext,env),verifier=(await decryptProviderData(grant.verifier_ciphertext,env)).verifier;
  const redirectUri=new URL('/api/account-connections/callback',url.origin).href;
- const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},
-  body:new URLSearchParams({code,client_id:credentials.clientId,client_secret:credentials.clientSecret,redirect_uri:redirectUri,grant_type:'authorization_code',code_verifier:verifier})});
+ const response=await fetch(google?'https://oauth2.googleapis.com/token':'https://iam.yoco.com/oauth2/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  body:new URLSearchParams({code,client_id:credentials.clientId,client_secret:credentials.clientSecret,redirect_uri:redirectUri,grant_type:'authorization_code',...(google?{code_verifier:verifier}:{})})});
  const token=await response.json().catch(()=>null);
  if(!response.ok||typeof token?.access_token!=='string'||typeof token?.refresh_token!=='string'){
-  await audit(db,'gmail','verification-failed',{errorCode:'oauth-exchange-failed'});
-  return noStore(json({error:'Google OAuth exchange failed',status:response.status===400?'EXPIRED':'UNAVAILABLE'},502));
+  await audit(db,provider,'verification-failed',{errorCode:'oauth-exchange-failed'});
+  return noStore(json({error:provider+' OAuth exchange failed',status:response.status===400?'EXPIRED':'UNAVAILABLE'},502));
  }
  const scopes=token.scope?.split(' ')??[];
- let identity;try{identity=await verifyGoogleAccessToken(token.access_token);}catch(error){
-  const code=safeProviderError(error);await audit(db,'gmail','verification-failed',{errorCode:code});
-  return noStore(json({error:code==='business-identity-mismatch'?'authorized Google account is not the designated business sender':'Google identity verification failed',status:'UNAVAILABLE'},403));
+ let identity;try{identity=google?await verifyGoogleAccessToken(token.access_token,credentials.expectedEmail):await verifyYocoIdentity(token.access_token);}catch(error){
+  const code=safeProviderError(error);await audit(db,provider,'verification-failed',{errorCode:code});
+  return noStore(json({error:google&&code==='business-identity-mismatch'?'authorized Google account is not the owner-confirmed business sender':provider+' identity verification failed',status:'UNAVAILABLE'},403));
  }
- const updated={...credentials,accessToken:token.access_token,refreshToken:token.refresh_token,expiresAt:Date.now()+Number(token.expires_in||3600)*1000,scope:token.scope||''};
- const ciphertext=await encryptProviderData(updated,env),scoped=scopes.includes('https://www.googleapis.com/auth/gmail.send');
- const status=scoped?'VERIFIED':'UNAVAILABLE',errorCode=scoped?null:'gmail-send-scope-missing';
- await db.prepare(`UPDATE provider_connections SET credentials_ciphertext=?,status=?,account_label=?,evidence_json=?,scopes_json=?,expires_at=?,verified_at=?,last_checked_at=?,error_code=?,updated_at=? WHERE tenant_id=? AND provider='gmail'`)
-  .bind(ciphertext,status,identity.email,JSON.stringify({authenticated:true,emailVerified:true,sendScope:scoped}),JSON.stringify(scopes),Math.floor(updated.expiresAt/1000),scoped?now():null,now(),errorCode,now(),tenant).run();
- await audit(db,'gmail',scoped?'oauth-connected':'verification-failed',{accountVerified:true,sendScope:scoped,errorCode});
+ const scoped=google?scopes.includes('https://www.googleapis.com/auth/gmail.send')&&scopes.includes('https://www.googleapis.com/auth/gmail.readonly'):scopes.includes('business/orders:read');
+ const updated={...credentials,accessToken:token.access_token,refreshToken:token.refresh_token,expiresAt:Date.now()+Number(token.expires_in||(google?3600:1209599))*1000,scope:token.scope||''};
+ const evidence=google?{authenticated:true,emailVerified:true,email:identity.email,sendScope:scopes.includes('https://www.googleapis.com/auth/gmail.send'),readOnlyInboxScope:scopes.includes('https://www.googleapis.com/auth/gmail.readonly')}:
+  {authenticated:true,merchantIdentity:true,businessId:identity.businessId,businessCount:identity.businessCount,...(scoped?await verifyYocoPayments(token.access_token):{})};
+ const accountLabel=google?identity.email:'Yoco business '+identity.businessId,status=scoped?'VERIFIED':'UNAVAILABLE',errorCode=scoped?null:(google?'gmail-scope-missing':'scope-required');
+ await db.prepare(`UPDATE provider_connections SET credentials_ciphertext=?,status=?,account_label=?,evidence_json=?,scopes_json=?,expires_at=?,verified_at=?,last_checked_at=?,error_code=?,updated_at=? WHERE tenant_id=? AND provider=?`)
+  .bind(await encryptProviderData(updated,env),status,accountLabel,JSON.stringify(evidence),JSON.stringify(scopes),Math.floor(updated.expiresAt/1000),scoped?now():null,now(),errorCode,now(),tenant,provider).run();
+ const auditedScopes=scopes.filter(scope=>scope==='business/orders:read'||scope==='offline_access'||scope==='openid'||scope==='https://www.googleapis.com/auth/gmail.send'||scope==='https://www.googleapis.com/auth/gmail.readonly');
+ await audit(db,provider,scoped?'oauth-connected':'verification-failed',{accountVerified:true,scopes:auditedScopes,errorCode});
  return new Response(null,{status:302,headers:{Location:'/command#account-connections', 'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 }
