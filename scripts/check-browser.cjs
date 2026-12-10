@@ -38,6 +38,11 @@ async function verify() {
         assert.equal(draft[2], 'Package: ' + ['Starter', 'Business', 'Infinity'][plan]);
         assert.equal(draft[4], 'Estimated once-off setup: ' + rand(total));
         assert.equal(draft[5], 'Estimated monthly: ' + rand(monthly));
+        const email = new URL(await page.locator('#email-quote').getAttribute('href'));
+        assert.equal(email.protocol, 'mailto:');
+        assert.equal(email.pathname, 'prim8pixels777@gmail.com');
+        assert.equal(email.searchParams.get('subject'), 'Written quote request');
+        assert.equal(email.searchParams.get('body'), draft.join('\r\n'));
       }
     }
     console.log('24 calculator and WhatsApp quote combinations passed');
@@ -159,6 +164,9 @@ async function verify() {
         assert.ok(draft.includes('Pakket: '));
         assert.ok(draft.includes('Geskatte eenmalige opstelling: ' + rand(total)));
         assert.ok(draft.includes('Geskat per maand: ' + rand(monthly)));
+        const email = new URL(await page.locator('#email-quote').getAttribute('href'));
+        assert.equal(email.searchParams.get('subject'), 'Versoek om skriftelike kwotasie');
+        assert.equal(email.searchParams.get('body'), draft.replaceAll('\n', '\r\n'));
       }
     }
     for (const width of [320, 390, 768, 820, 1024, 1440]) {
