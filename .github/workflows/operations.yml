@@ -24,21 +24,54 @@ jobs:
           base=https://prime8pixels.pages.dev
           for path in / /studio /af/ /af/studio; do
             curl --fail --silent --show-error --max-time 12 --write-out '%{http_code} %{time_starttransfer}s to first byte %{size_download} bytes\n' --dump-header headers.txt "$base$path" -o page.html
-            grep -iq 'prime8pixels' page.html
+            grep -Eiq 'prim(e)?8pixels' page.html
             grep -iq '^content-security-policy:' headers.txt
             grep -iq '^strict-transport-security:' headers.txt
             grep -iq '^x-content-type-options: nosniff' headers.txt
           done
-          test "$(curl --silent --show-error --max-time 12 --output /dev/null --write-out '%{http_code}' "$base/api/prospects")" = 401
-          curl --fail --silent --show-error --max-time 12 "$base/api/discover" | jq -e '.enabled == true'
-          curl --fail --silent --show-error --max-time 12 "$base/api/marketing" | jq -e '.enabled == true and .delivery == false'
-      - name: Run narrow retention maintenance
+      - name: Check unauthenticated private boundary
+        run: |
+          set -eu
+          base=https://prime8pixels.pages.dev
+          code="$(curl --silent --show-error --max-time 12 --dump-header access-headers.txt --output /dev/null --write-out '%{http_code}' "$base/api/prospects")"
+          case "$code" in
+            401|403) ;;
+            302|303)
+              grep -Eiq '^location: https://prime8pixels-pages\.cloudflareaccess\.com/cdn-cgi/access/login/prime8pixels\.pages\.dev(\?|[[:space:]]*$)' access-headers.txt
+              ;;
+            *) echo "::error::Unexpected anonymous private endpoint status: $code"; exit 1 ;;
+          esac
+      - name: Verify authorized API and run narrow retention maintenance
         env:
+          ACCESS_CLIENT_ID: ${{ secrets.PRIM8PIXELS_CF_ACCESS_CLIENT_ID }}
+          ACCESS_CLIENT_SECRET: ${{ secrets.PRIM8PIXELS_CF_ACCESS_CLIENT_SECRET }}
           MAINTENANCE_KEY: ${{ secrets.PRIME8PIXELS_MAINTENANCE_KEY }}
         run: |
           set -eu
-          test -n "$MAINTENANCE_KEY"
-          curl --fail --silent --show-error --max-time 45 -X POST -H "Authorization: Bearer $MAINTENANCE_KEY" https://prime8pixels.pages.dev/api/maintenance > maintenance.json
+          if [ -z "${ACCESS_CLIENT_ID:-}" ] || [ -z "${ACCESS_CLIENT_SECRET:-}" ]; then
+            echo "::error::Scoped Cloudflare Access service credentials must be configured before private maintenance can run."
+            exit 1
+          fi
+          if [ -z "${MAINTENANCE_KEY:-}" ]; then
+            echo "::error::The application maintenance credential is missing."
+            exit 1
+          fi
+          base=https://prime8pixels.pages.dev
+          access_headers=(-H "CF-Access-Client-Id: $ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $ACCESS_CLIENT_SECRET")
+          for endpoint in discover marketing; do
+            code="$(curl --silent --show-error --max-time 12 "${access_headers[@]}" --output "$endpoint.json" --write-out '%{http_code}' "$base/api/$endpoint")"
+            if [ "$code" != 200 ]; then
+              echo "::error::Authorized $endpoint check did not reach the expected API (HTTP $code)."
+              exit 1
+            fi
+          done
+          jq -e '.enabled == true' discover.json
+          jq -e '.enabled == true and .delivery == false' marketing.json
+          code="$(curl --silent --show-error --max-time 45 -X POST "${access_headers[@]}" -H "Authorization: Bearer $MAINTENANCE_KEY" --output maintenance.json --write-out '%{http_code}' "$base/api/maintenance")"
+          if [ "$code" != 200 ]; then
+            echo "::error::Maintenance failed (HTTP $code); no success will be recorded."
+            exit 1
+          fi
           jq -e '.completed == true' maintenance.json
           jq '{regionalSnapshots:.freshness,followUpsDue:.due,discoveryRefresh:.refresh,specialist:.specialist,commercial:.commercial,orchestration:.orchestration,renewals:.renewals}' maintenance.json
           if [ "$(jq '.freshness | length' maintenance.json)" -lt 3 ]; then
