@@ -10,6 +10,7 @@ const monthly = document.querySelector('#monthly');
 const form = document.querySelector('#lead');
 const whatsappQuote = document.querySelector('#whatsapp-quote');
 const whatsappContact = whatsappQuote.href;
+const emailQuote = document.querySelector('#email-quote');
 const money = amount => 'R' + amount.toLocaleString('en-ZA').replace(/\s/g, ',');
 
 function updateQuote() {
@@ -30,6 +31,9 @@ function updateQuote() {
     '',
     ...quote,
   ].join('\n');
+  const subject = localeText('Written quote request', 'Versoek om skriftelike kwotasie');
+  emailQuote.href = 'mailto:' + businessEmail + '?subject=' + encodeURIComponent(subject)
+    + '&body=' + encodeURIComponent(message.replaceAll('\n', '\r\n'));
   whatsappQuote.href = whatsappContact + '?text=' + encodeURIComponent(message);
   return quote;
 }
