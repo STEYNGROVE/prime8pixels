@@ -1,6 +1,8 @@
 name: Check prime8pixels Pages build
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main, infinity-x, infinity-x-final, infinity-x-resilience, infinity-x-launch, infinity-x-integration, infinity-x-certification, infinity-x-commercial, infinity-x-autonomous-v2]
   workflow_dispatch:
