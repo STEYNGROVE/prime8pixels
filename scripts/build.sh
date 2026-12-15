@@ -16,6 +16,7 @@ node --input-type=module -e 'import {packageStyles} from "./functions/lib/websit
   cat node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js
 } > "$output/webauthn.js"
 cp site/owner-browser.js site/owner-login.js "$output/"
+cp site/google5d8c510e9d1c9000.html "$output/"
 python3 scripts/localize.py "$output"
 python3 scripts/check-links.py "$output"
 node --check "$output/app.js"

@@ -13,7 +13,7 @@ expected = {
     "launch.css", "pwa.js", "sw.js", "manifest.webmanifest", "app-icon-192.png", "app-icon-512.png",
     "robots.txt", "sitemap.xml", "_routes.json", "owner-browser.js", "owner-login.js", "webauthn.js",
 }
-assert {path.name for path in output.iterdir()} == expected | {"af"}
+assert {path.name for path in output.iterdir()} == expected | {"af", "google5d8c510e9d1c9000.html"}
 
 
 class Page(HTMLParser):
