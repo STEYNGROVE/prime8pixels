@@ -22,16 +22,34 @@ jobs:
         run: |
           set -eu
           base=https://prime8pixels.pages.dev
+          failed=0
+          fail() { echo "::error::$*"; failed=1; }
           for path in / /studio /af/ /af/studio; do
-            curl --fail --silent --show-error --max-time 12 --write-out '%{http_code} %{time_starttransfer}s to first byte %{size_download} bytes\n' --dump-header headers.txt "$base$path" -o page.html
-            grep -iq 'prime8pixels' page.html
-            grep -iq '^content-security-policy:' headers.txt
-            grep -iq '^strict-transport-security:' headers.txt
-            grep -iq '^x-content-type-options: nosniff' headers.txt
+            if ! curl --fail --silent --show-error --max-time 12 --write-out '%{http_code} %{time_starttransfer}s to first byte %{size_download} bytes\n' --dump-header headers.txt "$base$path" -o page.html; then
+              fail "$path HTTP request failed"
+              continue
+            fi
+            grep -iq 'prime8pixels' page.html || fail "$path missing brand marker"
+            grep -iq '^content-security-policy:' headers.txt || fail "$path missing Content-Security-Policy"
+            grep -iq '^strict-transport-security:' headers.txt || fail "$path missing Strict-Transport-Security"
+            grep -iq '^x-content-type-options: nosniff' headers.txt || fail "$path missing X-Content-Type-Options nosniff"
           done
-          test "$(curl --silent --show-error --max-time 12 --output /dev/null --write-out '%{http_code}' "$base/api/prospects")" = 401
-          curl --fail --silent --show-error --max-time 12 "$base/api/discover" | jq -e '.enabled == true'
-          curl --fail --silent --show-error --max-time 12 "$base/api/marketing" | jq -e '.enabled == true and .delivery == false'
+          if status="$(curl --silent --show-error --max-time 12 --output /dev/null --write-out '%{http_code}' "$base/api/prospects")"; then
+            test "$status" = 401 || fail "/api/prospects expected HTTP 401, got $status (check deployment and feature configuration)"
+          else
+            fail "/api/prospects request failed"
+          fi
+          if curl --fail --silent --show-error --max-time 12 "$base/api/discover" -o discover.json; then
+            jq -e '.enabled == true' discover.json >/dev/null || fail "/api/discover unavailable or not enabled"
+          else
+            fail "/api/discover request failed"
+          fi
+          if curl --fail --silent --show-error --max-time 12 "$base/api/marketing" -o marketing.json; then
+            jq -e '.enabled == true and .delivery == false' marketing.json >/dev/null || fail "/api/marketing availability or delivery safety assertion failed"
+          else
+            fail "/api/marketing request failed"
+          fi
+          test "$failed" = 0
       - name: Run narrow retention maintenance
         env:
           MAINTENANCE_KEY: ${{ secrets.PRIME8PIXELS_MAINTENANCE_KEY }}
